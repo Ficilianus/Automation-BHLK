@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Riwayat & Hasil - Hidro Toolkit Dashboard</title>
+  <link rel="stylesheet" href="/static/vendor/fonts/inter.css" />
+  <link rel="stylesheet" href="/static/vendor/fonts/material-symbols.css" />
+  <style>
+    @layer base { html, body { margin: 0; padding: 0; } body { overscroll-behavior: none; } }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #c5c5d3; border-radius: 9999px; }
+  </style>
+  <script src="/static/vendor/tailwindcss.js"></script>
+  <script src="/static/tailwind-config.js"></script>
+</head>
+<body class="bg-surface font-body-md text-on-surface antialiased">
+  <!-- Sidebar -->
+  <aside class="fixed left-0 top-0 h-screen w-[260px] bg-primary-container text-on-primary z-50 flex flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
+    <div class="flex flex-col">
+      <div class="p-space-lg flex flex-col gap-space-xs">
+        <div class="flex items-center gap-space-sm">
+          <img alt="Hidro Toolkit Logo" class="h-8 w-8 rounded-lg object-contain bg-white/10 p-0.5" src="/static/vendor/logo.png" />
+          <div class="flex flex-col">
+            <span class="font-headline-md text-headline-md text-on-primary leading-none">Hidro Toolkit</span>
+            <span class="font-label-sm text-label-sm text-primary-fixed-dim leading-none mt-1">Local Web Suite</span>
+          </div>
+        </div>
+        <div class="mt-space-xs">
+          <span class="font-body-sm text-body-sm text-primary-fixed opacity-80">Mesin Hidrologi Otomatis</span>
+        </div>
+      </div>
+      <nav class="flex flex-col gap-space-xs px-space-sm mt-space-md">
+        <a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-primary-fixed-dim hover:bg-primary hover:text-on-primary transition-colors" href="/">
+          <span class="material-symbols-outlined text-[20px]">home</span>
+          <span class="font-body-md text-body-md">Beranda</span>
+        </a>
+        <a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-primary-fixed-dim hover:bg-primary hover:text-on-primary transition-colors" href="/spi">
+          <span class="material-symbols-outlined text-[20px]">ssid_chart</span>
+          <span class="font-body-md text-body-md">Analisis SPI / SSI</span>
+        </a>
+        <a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-primary-fixed-dim hover:bg-primary hover:text-on-primary transition-colors" href="/hujan">
+          <span class="material-symbols-outlined text-[20px]">rainy</span>
+          <span class="font-body-md text-body-md">Analisis Data Curah Hujan</span>
+        </a>
+        <a aria-current="page" class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg transition-colors bg-secondary-container text-on-secondary-container font-semibold border-l-4 border-tertiary-fixed" href="/riwayat">
+          <span class="material-symbols-outlined text-[20px]">inventory_2</span>
+          <span class="font-body-md text-body-md">Riwayat & Hasil</span>
+        </a>
+      </nav>
+    </div>
+    <div class="p-space-md m-space-sm rounded-lg bg-primary/40 flex flex-col gap-space-xs text-primary-fixed">
+      <div class="flex items-center gap-space-xs">
+        <span class="material-symbols-outlined text-[16px] text-tertiary-fixed">storage</span>
+        <span class="font-label-sm text-label-sm" id="sidebar-total">Memuat repositori...</span>
+      </div>
+      <div class="flex items-center gap-space-xs">
+        <span class="material-symbols-outlined text-[16px] text-primary-fixed-dim">terminal</span>
+        <span class="font-code-sm text-code-sm text-primary-fixed-dim">127.0.0.1:8000</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Shell -->
+  <div class="pl-[260px]">
+    <header class="fixed top-0 left-[260px] right-0 h-16 bg-surface-container-lowest shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-40 flex items-center justify-between px-space-xl">
+      <div class="flex items-center gap-space-xs font-label-md text-label-md text-on-surface-variant">
+        <span class="text-primary font-semibold">Hidro Toolkit</span>
+        <span>/</span>
+        <span class="text-on-surface font-semibold">Riwayat &amp; Hasil</span>
+      </div>
+      <div class="flex items-center gap-space-md">
+        <div class="flex items-center gap-space-xs bg-surface-container-low px-space-md py-space-xs rounded-full border border-secondary-fixed">
+          <span class="w-2 h-2 rounded-full bg-tertiary-container animate-pulse"></span>
+          <span class="font-label-sm text-label-sm text-on-surface">Server lokal: aktif</span>
+        </div>
+        <button id="btn-open-root" class="flex items-center gap-space-xs bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-label-md px-space-md py-space-xs rounded-lg transition-colors" type="button">
+          <span class="material-symbols-outlined text-[18px]">folder_open</span>
+          <span>Buka Folder Kerja</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="relative pt-16 bg-surface">
+      <div class="w-full p-space-xl min-h-[calc(100vh-4rem)] flex flex-col gap-space-lg">
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 class="font-headline-xl text-headline-xl text-primary font-bold tracking-tight">Riwayat &amp; Repositori Hasil Pemrosesan</h1>
+            <p class="font-body-md text-body-md text-on-surface-variant mt-1">Kelola seluruh keluaran dari folder <code class="font-code-sm bg-surface-container px-1.5 py-0.5 rounded">data SOS/</code> dan <code class="font-code-sm bg-surface-container px-1.5 py-0.5 rounded">hasil/</code> secara lokal.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-open-spi-dir" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface-container-lowest shadow-sm hover:bg-surface-container text-primary text-xs font-semibold">
+              <span class="material-symbols-outlined text-[16px]">folder_open</span>
+              <span>Buka data SOS/</span>
+            </button>
+            <button id="btn-open-hujan-dir" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface-container-lowest shadow-sm hover:bg-surface-container text-primary text-xs font-semibold">
+              <span class="material-symbols-outlined text-[16px]">folder_open</span>
+              <span>Buka hasil/</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Filter Tabs & Search -->
+        <div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-1.5" id="cat-tabs">
+            <button data-cat="all" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary text-on-primary">Semua Berkas (<span id="cnt-total">0</span>)</button>
+            <button data-cat="spi" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-container-low text-on-surface-variant hover:bg-surface-container">Indeks SPI / SSI (<span id="cnt-spi">0</span>)</button>
+            <button data-cat="pdf" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-container-low text-on-surface-variant hover:bg-surface-container">Laporan Audit PDF (<span id="cnt-pdf">0</span>)</button>
+            <button data-cat="xlsx" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-container-low text-on-surface-variant hover:bg-surface-container">Matriks Excel XLSX (<span id="cnt-xlsx">0</span>)</button>
+            <button data-cat="png" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-container-low text-on-surface-variant hover:bg-surface-container">Grafik Visualisasi PNG (<span id="cnt-png">0</span>)</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <div class="relative">
+              <span class="material-symbols-outlined text-[18px] text-outline absolute left-2.5 top-2">search</span>
+              <input id="search-input" type="text" placeholder="Cari nama berkas..." class="bg-surface-container-low pl-9 pr-3 py-1.5 rounded-lg text-sm focus:outline-none focus:ring-1 focus:ring-secondary" />
+            </div>
+            <button id="btn-refresh-files" type="button" class="p-2 rounded-lg bg-surface-container-low hover:bg-surface-container text-primary" title="Segarkan">
+              <span class="material-symbols-outlined text-[18px]">refresh</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Files Table -->
+        <div class="bg-surface-container-lowest rounded-xl shadow-sm overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-surface-container-low text-on-surface-variant font-label-sm uppercase">
+              <tr>
+                <th class="p-4">Nama Berkas</th>
+                <th class="p-4">Folder</th>
+                <th class="p-4">Tipe</th>
+                <th class="p-4">Ukuran</th>
+                <th class="p-4">Terakhir Diubah</th>
+                <th class="p-4 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="files-tbody" class="divide-y divide-surface-container text-sm">
+              <tr><td colspan="6" class="p-8 text-center text-on-surface-variant">Memuat daftar berkas...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+  <script>
+    (function () {
+      let allFiles = [];
+      let currentCat = "all";
+
+      document.getElementById("btn-open-root").addEventListener("click", () => HidroApp.openFolder("root"));
+      document.getElementById("btn-open-spi-dir").addEventListener("click", () => HidroApp.openFolder("spi"));
+      document.getElementById("btn-open-hujan-dir").addEventListener("click", () => HidroApp.openFolder("hujan"));
+
+      document.querySelectorAll(".cat-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          currentCat = btn.dataset.cat;
+          document.querySelectorAll(".cat-btn").forEach((b) => {
+            const active = b.dataset.cat === currentCat;
+            b.className = active
+              ? "cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary text-on-primary"
+              : "cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-container-low text-on-surface-variant hover:bg-surface-container";
+          });
+          renderTable();
+        });
+      });
+
+      document.getElementById("search-input").addEventListener("input", renderTable);
+      document.getElementById("btn-refresh-files").addEventListener("click", loadFiles);
+
+      function renderTable() {
+        const q = (document.getElementById("search-input").value || "").trim().toLowerCase();
+        const filtered = allFiles.filter((f) => {
+          if (currentCat !== "all" && f.category !== currentCat) return false;
+          if (q && !f.name.toLowerCase().includes(q) && !f.rel_path.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        const tbody = document.getElementById("files-tbody");
+        if (!filtered.length) {
+          tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-on-surface-variant">Tidak ada berkas yang cocok.</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = filtered.map((f) => {
+          const icon = f.category === "pdf" ? "picture_as_pdf" : f.category === "png" ? "bar_chart" : "table_view";
+          const typeLabel = f.category === "spi" ? "SPI / SSI (.xlsx)" : f.category.toUpperCase();
+          return `
+            <tr class="hover:bg-surface-container-low/60 transition-colors">
+              <td class="p-4">
+                <div class="flex items-center gap-3">
+                  <span class="material-symbols-outlined text-primary">${icon}</span>
+                  <div>
+                    <div class="font-semibold text-on-surface">${HidroApp.escapeHtml(f.name)}</div>
+                    <div class="font-code-sm text-on-surface-variant">${HidroApp.escapeHtml(f.rel_path)}</div>
+                  </div>
+                </div>
+              </td>
+              <td class="p-4 font-code-sm text-primary">${HidroApp.escapeHtml(f.folder_label)}/</td>
+              <td class="p-4"><span class="px-2 py-0.5 rounded bg-surface-container text-xs font-semibold">${typeLabel}</span></td>
+              <td class="p-4 font-code-sm">${f.size_label}</td>
+              <td class="p-4 font-code-sm text-on-surface-variant">${f.modified_at}</td>
+              <td class="p-4 text-right">
+                <div class="inline-flex items-center gap-1.5">
+                  <button onclick="HidroApp.openFile('${f.scope}','${HidroApp.escapeHtml(f.rel_path)}')" class="px-2.5 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-primary text-xs font-semibold" title="Buka di aplikasi bawaan">Buka</button>
+                  <a href="/api/files/download?scope=${encodeURIComponent(f.scope)}&path=${encodeURIComponent(f.rel_path)}" class="p-1.5 rounded-lg bg-secondary text-on-secondary hover:bg-primary" title="Unduh">
+                    <span class="material-symbols-outlined text-[16px]">download</span>
+                  </a>
+                  <button data-scope="${f.scope}" data-path="${HidroApp.escapeHtml(f.rel_path)}" data-name="${HidroApp.escapeHtml(f.name)}" class="btn-del p-1.5 rounded-lg bg-error-container/50 hover:bg-error-container text-error" title="Hapus">
+                    <span class="material-symbols-outlined text-[16px]">delete</span>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join("");
+
+        tbody.querySelectorAll(".btn-del").forEach((btn) => {
+          btn.addEventListener("click", async () => {
+            const name = btn.dataset.name;
+            if (!confirm(`Yakin ingin menghapus berkas '${name}'? Tindakan ini tidak dapat dibatalkan.`)) return;
+            try {
+              await HidroApp.apiRequest(
+                `/api/files?scope=${encodeURIComponent(btn.dataset.scope)}&path=${encodeURIComponent(btn.dataset.path)}`,
+                { method: "DELETE" }
+              );
+              HidroApp.showToast(`Berkas '${name}' dihapus.`, "success");
+              loadFiles();
+            } catch (err) {
+              HidroApp.showToast(err.message, "error");
+            }
+          });
+        });
+      }
+
+      async function loadFiles() {
+        try {
+          const res = await HidroApp.apiRequest("/api/files");
+          allFiles = res.files || [];
+          const c = res.counts || { total: 0, spi: 0, pdf: 0, xlsx: 0, png: 0 };
+          document.getElementById("cnt-total").textContent = c.total;
+          document.getElementById("cnt-spi").textContent = c.spi;
+          document.getElementById("cnt-pdf").textContent = c.pdf;
+          document.getElementById("cnt-xlsx").textContent = c.xlsx;
+          document.getElementById("cnt-png").textContent = c.png;
+          document.getElementById("sidebar-total").textContent = `Total tersimpan: ${c.total} berkas`;
+          renderTable();
+        } catch (err) {
+          HidroApp.showToast(err.message, "error");
+        }
+      }
+
+      loadFiles();
+    })();
+  </script>
+</body>
+</html>

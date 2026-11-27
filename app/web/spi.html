@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Analisis SPI / SSI - Hidro Toolkit Dashboard</title>
+  <link rel="stylesheet" href="/static/vendor/fonts/inter.css" />
+  <link rel="stylesheet" href="/static/vendor/fonts/material-symbols.css" />
+  <style>
+    @layer base { html, body { margin: 0; padding: 0; } body { overscroll-behavior: none; } }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #c5c5d3; border-radius: 9999px; }
+  </style>
+  <script src="/static/vendor/tailwindcss.js"></script>
+  <script src="/static/tailwind-config.js"></script>
+</head>
+<body class="bg-surface font-body-md text-on-surface antialiased">
+  <!-- Sidebar -->
+  <aside class="fixed left-0 top-0 h-screen w-[260px] bg-primary-container text-on-primary z-50 flex flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
+    <div class="flex flex-col">
+      <div class="p-space-lg flex flex-col gap-space-xs">
+        <div class="flex items-center gap-space-sm">
+          <img alt="Hidro Toolkit Logo" class="h-8 w-8 rounded-lg object-contain bg-white/10 p-0.5" src="/static/vendor/logo.png" />
+          <div class="flex flex-col">
+            <span class="font-headline-md text-headline-md text-on-primary leading-none">Hidro Toolkit</span>
+            <span class="font-label-sm text-label-sm text-primary-fixed-dim leading-none mt-1">Local Web Suite</span>
+          </div>
+        </div>
+        <div class="mt-space-xs">
+          <span class="font-body-sm text-body-sm text-primary-fixed opacity-80">Mesin Hidrologi Otomatis</span>
+        </div>
+      </div>
+      <nav class="flex flex-col gap-space-xs px-space-sm mt-space-md">
+        <a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-primary-fixed-dim hover:bg-primary hover:text-on-primary transition-colors" href="/">
+          <span class="material-symbols-outlined text-[20px]">home</span>
+          <span class="font-body-md text-body-md">Beranda</span>
+        </a>
+        <a aria-current="page" class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg transition-colors bg-secondary-container text-on-secondary-container font-semibold border-l-4 border-tertiary-fixed" href="/spi">
+          <span class="material-symbols-outlined text-[20px]">ssid_chart</span>
+          <span class="font-body-md text-body-md">Analisis SPI / SSI</span>
+        </a>
+        <a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-primary-fixed-dim hover:bg-primary hover:text-on-primary transition-colors" href="/hujan">
+          <span class="material-symbols-outlined text-[20px]">rainy</span>
+          <span class="font-body-md text-body-md">Analisis Data Curah Hujan</span>
+        </a>
+        <a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-primary-fixed-dim hover:bg-primary hover:text-on-primary transition-colors" href="/riwayat">
+          <span class="material-symbols-outlined text-[20px]">inventory_2</span>
+          <span class="font-body-md text-body-md">Riwayat & Hasil</span>
+        </a>
+      </nav>
+    </div>
+    <div class="p-space-md m-space-sm rounded-lg bg-primary/40 flex flex-col gap-space-xs text-primary-fixed">
+      <div class="flex items-center gap-space-xs">
+        <span class="material-symbols-outlined text-[16px] text-tertiary-fixed">storage</span>
+        <span class="font-label-sm text-label-sm">Output: data SOS/</span>
+      </div>
+      <div class="flex items-center gap-space-xs">
+        <span class="material-symbols-outlined text-[16px] text-primary-fixed-dim">terminal</span>
+        <span class="font-code-sm text-code-sm text-primary-fixed-dim">127.0.0.1:8000</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Shell -->
+  <div class="pl-[260px]">
+    <header class="fixed top-0 left-[260px] right-0 h-16 bg-surface-container-lowest shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-40 flex items-center justify-between px-space-xl">
+      <div class="flex items-center gap-space-xs font-label-md text-label-md text-on-surface-variant">
+        <span class="text-primary font-semibold">Hidro Toolkit</span>
+        <span>/</span>
+        <span class="text-on-surface font-semibold">Analisis SPI / SSI</span>
+      </div>
+      <div class="flex items-center gap-space-md">
+        <div class="flex items-center gap-space-xs bg-surface-container-low px-space-md py-space-xs rounded-full border border-secondary-fixed">
+          <span class="w-2 h-2 rounded-full bg-tertiary-container animate-pulse"></span>
+          <span class="font-label-sm text-label-sm text-on-surface">Server lokal: aktif</span>
+        </div>
+        <button id="btn-open-sos" class="flex items-center gap-space-xs bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-label-md px-space-md py-space-xs rounded-lg transition-colors" type="button">
+          <span class="material-symbols-outlined text-[18px]">folder_open</span>
+          <span>Buka Folder data SOS</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="relative pt-16 bg-surface">
+      <div class="w-full p-space-xl min-h-[calc(100vh-4rem)] flex flex-col gap-space-lg">
+        <!-- Header -->
+        <div class="flex flex-wrap items-end justify-between gap-space-md">
+          <div>
+            <div class="flex items-center gap-space-xs font-label-sm text-label-sm text-secondary uppercase tracking-wider mb-1">
+              <span class="material-symbols-outlined text-[15px]">verified</span>
+              <span>Otomasi Indeks Kekeringan Hidrologi</span>
+            </div>
+            <h1 class="font-headline-xl text-headline-xl text-primary font-bold tracking-tight">Analisis SPI / SSI (Standardized Precipitation Index)</h1>
+            <p class="font-body-md text-body-md text-on-surface-variant mt-1">Konfigurasi 4 langkah untuk menghitung nilai SPI/SSI seluruh DAS ke folder <code class="font-code-sm bg-surface-container px-1.5 py-0.5 rounded">data SOS/</code>.</p>
+          </div>
+        </div>
+
+        <!-- Live Process Monitor (Muncul saat proses berjalan / selesai / error, atau saat refresh) -->
+        <section id="spi-process-panel" class="hidden bg-surface-container-lowest rounded-2xl shadow-lg p-space-xl flex flex-col gap-space-md relative overflow-hidden">
+          <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-secondary via-tertiary-container to-secondary"></div>
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div class="flex flex-col gap-1">
+              <div id="proc-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-label-sm font-semibold">Sedang Berjalan</div>
+              <h2 id="proc-title" class="font-headline-md font-bold text-primary mt-1">Analisis SPI / SSI</h2>
+            </div>
+            <div class="flex items-center gap-4">
+              <div class="text-right">
+                <div class="font-headline-xl font-black text-secondary leading-none" id="proc-percent">0%</div>
+                <div class="font-code-sm text-on-surface-variant mt-1">Waktu: <span id="proc-elapsed">0 dtk</span></div>
+              </div>
+              <button id="proc-toggle-log" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface-container-low hover:bg-surface-container text-primary text-xs font-semibold">
+                <span class="material-symbols-outlined text-[16px]">terminal</span>
+                <span>Sembunyikan Log</span>
+              </button>
+              <button id="proc-cancel" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-error-container/50 hover:bg-error-container text-error text-xs font-semibold">
+                <span class="material-symbols-outlined text-[16px]">cancel</span>
+                <span>Batalkan Proses</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="w-full h-3.5 bg-surface-container-low rounded-full overflow-hidden p-0.5">
+            <div id="proc-bar" class="h-full bg-secondary rounded-full transition-all duration-300" style="width: 0%;"></div>
+          </div>
+
+          <div id="proc-stages" class="grid grid-cols-1 md:grid-cols-3 gap-2"></div>
+
+          <div id="proc-logs" class="bg-primary text-surface-variant font-code-sm p-space-md rounded-xl h-40 overflow-y-auto flex flex-col gap-1"></div>
+
+          <div id="proc-done" class="hidden bg-surface-container-low p-4 rounded-xl flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-secondary text-[28px]">task_alt</span>
+              <div>
+                <div class="font-headline-md font-bold text-primary">Analisis SPI / SSI Selesai!</div>
+                <div id="proc-done-text" class="font-body-sm text-on-surface-variant"></div>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="proc-open-folder" type="button" class="px-3 py-2 rounded-lg bg-surface-container-lowest text-primary text-xs font-semibold hover:bg-surface-container">Buka Folder Hasil</button>
+              <button id="proc-download" type="button" class="px-4 py-2 rounded-lg bg-secondary text-on-secondary text-xs font-semibold hover:bg-primary">Unduh File (.xlsx)</button>
+              <button id="proc-rerun" type="button" class="px-3 py-2 rounded-lg bg-tertiary-fixed text-on-tertiary-fixed text-xs font-semibold hover:bg-tertiary-fixed-dim">Jalankan Lagi</button>
+            </div>
+          </div>
+
+          <div id="proc-error" class="hidden bg-error-container/30 p-4 rounded-xl flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-error text-[28px]">error</span>
+              <div>
+                <div class="font-headline-md font-bold text-error">Proses Terhenti / Gagal</div>
+                <div id="proc-error-text" class="font-body-sm text-on-surface"></div>
+              </div>
+            </div>
+            <button id="proc-retry" type="button" class="px-4 py-2 rounded-lg bg-error text-on-error text-xs font-semibold">Coba Lagi</button>
+          </div>
+        </section>
+
+        <!-- 4-Step Wizard Form -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
+          <div class="lg:col-span-8 flex flex-col gap-space-lg">
+            <!-- Step 1: Pilih Dataset -->
+            <div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-space-md">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="w-7 h-7 rounded-full bg-primary text-on-primary text-xs font-bold flex items-center justify-center">1</span>
+                  <h2 class="font-headline-md font-semibold text-on-surface">Pilih Dataset Deret Waktu</h2>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button id="btn-refresh-ds" type="button" class="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-primary text-xs font-semibold">
+                    <span class="material-symbols-outlined text-[16px]">refresh</span>
+                    <span>Segarkan Folder dataset</span>
+                  </button>
+                </div>
+              </div>
+              <div id="dataset-list" class="flex flex-col gap-2">
+                <div class="text-sm text-on-surface-variant py-3">Memuat daftar dataset...</div>
+              </div>
+              <div id="preview-box" class="hidden bg-surface-container-low rounded-lg p-3 overflow-x-auto">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="font-label-sm font-bold text-primary" id="preview-title">Pratinjau Dataset</span>
+                  <button id="btn-close-preview" type="button" class="text-xs text-outline hover:text-error">Tutup</button>
+                </div>
+                <table id="preview-table" class="w-full text-xs font-code-sm text-left"></table>
+              </div>
+            </div>
+
+            <!-- Step 2: Pilih Metode -->
+            <div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-space-md">
+              <div class="flex items-center gap-2">
+                <span class="w-7 h-7 rounded-full bg-primary text-on-primary text-xs font-bold flex items-center justify-center">2</span>
+                <h2 class="font-headline-md font-semibold text-on-surface">Pilih Metode Perhitungan Distribusi</h2>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <label class="cursor-pointer rounded-xl p-4 bg-surface-container-low border-2 border-secondary flex flex-col gap-2" id="card-m2">
+                  <div class="flex items-center justify-between">
+                    <span class="font-label-sm bg-tertiary-fixed text-on-tertiary-fixed px-2 py-0.5 rounded font-bold">Direkomendasikan</span>
+                    <input type="radio" name="spi_method" value="2" checked class="accent-secondary" />
+                  </div>
+                  <h3 class="font-body-md font-bold text-primary">Metode 2 - Mentor (Thom / MLE + Klasifikasi McKee)</h3>
+                  <p class="font-body-sm text-on-surface-variant">Estimasi Gamma MLE pada debit &gt; 0, koreksi probabilitas nol (q), batas H aman, serta klasifikasi McKee 7 kelas.</p>
+                </label>
+                <label class="cursor-pointer rounded-xl p-4 bg-surface-container-low border-2 border-transparent flex flex-col gap-2" id="card-m1">
+                  <div class="flex items-center justify-between">
+                    <span class="font-label-sm bg-surface-container-high text-primary px-2 py-0.5 rounded font-bold">Template Klasik</span>
+                    <input type="radio" name="spi_method" value="1" class="accent-secondary" />
+                  </div>
+                  <h3 class="font-body-md font-bold text-primary">Metode 1 - Template (Method of Moments)</h3>
+                  <p class="font-body-sm text-on-surface-variant">Estimasi parameter Gamma berdasarkan rata-rata &amp; simpangan baku seluruh data sesuai workbook template.</p>
+                </label>
+              </div>
+            </div>
+
+            <!-- Step 3: Output & Parameter Pendukung -->
+            <div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-space-md">
+              <div class="flex items-center gap-2">
+                <span class="w-7 h-7 rounded-full bg-primary text-on-primary text-xs font-bold flex items-center justify-center">3</span>
+                <h2 class="font-headline-md font-semibold text-on-surface">Nama Output &amp; Parameter Pendukung</h2>
+              </div>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="flex flex-col gap-1">
+                  <label class="font-label-md font-semibold text-on-surface">Nama File Hasil (tanpa .xlsx)</label>
+                  <input id="spi-output-name" type="text" value="hasil_spi_web" class="bg-surface-container-low px-3 py-2 rounded-lg font-body-md text-on-surface border border-outline-variant focus:outline-none focus:border-secondary" placeholder="contoh: hasil_493das_m2" />
+                  <span class="font-body-sm text-on-surface-variant">Disimpan otomatis ke folder <code class="font-code-sm">data SOS/</code></span>
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label class="font-label-md font-semibold text-on-surface">Filter Kode DAS (Opsional)</label>
+                  <input id="spi-das-filter" type="text" class="bg-surface-container-low px-3 py-2 rounded-lg font-body-md text-on-surface border border-outline-variant focus:outline-none focus:border-secondary" placeholder="Kosong = semua DAS, mis. L0001,L0002" />
+                  <span class="font-body-sm text-on-surface-variant">Berguna untuk uji cepat beberapa DAS saja</span>
+                </div>
+              </div>
+              <div class="flex flex-col gap-2 pt-2">
+                <label class="flex items-start gap-3 p-3 rounded-lg bg-surface-container-low cursor-pointer">
+                  <input id="spi-extra" type="checkbox" class="mt-1 accent-secondary" />
+                  <div class="flex flex-col">
+                    <span class="font-body-md font-semibold text-on-surface">Sertakan sheet data pendukung (--extra)</span>
+                    <span class="font-body-sm text-on-surface-variant" id="spi-extra-desc">Default (tidak dicentang): hanya 1 sheet 'SPI' (~1-2 MB, cepat). Jika dicentang: tambah sheet 'Kelas' (Metode 2), 'Data bulanan', dan 'jawa'.</span>
+                  </div>
+                </label>
+                <label class="flex items-start gap-3 p-3 rounded-lg bg-surface-container-low cursor-pointer">
+                  <input id="spi-incomplete" type="checkbox" class="mt-1 accent-secondary" />
+                  <div class="flex flex-col">
+                    <span class="font-body-md font-semibold text-on-surface">Sertakan bulan tidak lengkap</span>
+                    <span class="font-body-sm text-on-surface-variant">Normalnya bulan berjalan yang belum penuh hari kalendernya dikeluarkan agar tidak bias.</span>
+                  </div>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Step 4: Ringkasan & Eksekusi -->
+          <div class="lg:col-span-4 flex flex-col gap-space-md sticky top-24">
+            <div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-space-md">
+              <div class="flex items-center gap-2">
+                <span class="w-7 h-7 rounded-full bg-primary text-on-primary text-xs font-bold flex items-center justify-center">4</span>
+                <h2 class="font-headline-md font-semibold text-on-surface">Ringkasan Konfigurasi &amp; Eksekusi</h2>
+              </div>
+              <div class="bg-surface-container-low rounded-lg p-space-md flex flex-col gap-2 text-sm">
+                <div class="flex justify-between gap-2"><span class="text-on-surface-variant">Dataset:</span><strong id="sum-ds" class="text-primary font-code-sm">-</strong></div>
+                <div class="flex justify-between gap-2"><span class="text-on-surface-variant">Metode:</span><strong id="sum-method" class="text-primary">Metode 2 (Mentor)</strong></div>
+                <div class="flex justify-between gap-2"><span class="text-on-surface-variant">File Output:</span><strong id="sum-output" class="text-primary font-code-sm">hasil_spi_web.xlsx</strong></div>
+                <div class="flex justify-between gap-2"><span class="text-on-surface-variant">Sheet Pendukung:</span><strong id="sum-extra" class="text-primary">Tidak (Hanya SPI)</strong></div>
+              </div>
+              <div class="flex flex-col gap-2">
+                <button id="btn-run-spi" type="button" class="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-tertiary-fixed hover:bg-tertiary-fixed-dim text-on-tertiary-fixed font-label-md font-bold shadow-sm transition-colors">
+                  <span class="material-symbols-outlined text-[20px]">bolt</span>
+                  <span>Mulai Proses Analisis SPI / SSI</span>
+                </button>
+                <button id="btn-reset-spi" type="button" class="w-full px-4 py-2 rounded-lg bg-surface-container-low hover:bg-surface-container text-on-surface-variant text-xs font-semibold">
+                  Reset Pengaturan
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+  <script>
+    (function () {
+      let selectedFile = "";
+
+      document.getElementById("btn-open-sos").addEventListener("click", () => HidroApp.openFolder("spi"));
+      document.getElementById("btn-close-preview").addEventListener("click", () => {
+        document.getElementById("preview-box").classList.add("hidden");
+      });
+
+      const monitor = new HidroApp.ProcessMonitor({
+        kind: "spi",
+        els: {
+          container: document.getElementById("spi-process-panel"),
+          title: document.getElementById("proc-title"),
+          badge: document.getElementById("proc-badge"),
+          percentText: document.getElementById("proc-percent"),
+          progressBar: document.getElementById("proc-bar"),
+          elapsed: document.getElementById("proc-elapsed"),
+          stages: document.getElementById("proc-stages"),
+          logsBox: document.getElementById("proc-logs"),
+          logsToggleBtn: document.getElementById("proc-toggle-log"),
+          cancelBtn: document.getElementById("proc-cancel"),
+          doneBox: document.getElementById("proc-done"),
+          doneText: document.getElementById("proc-done-text"),
+          downloadBtn: document.getElementById("proc-download"),
+          openFolderBtn: document.getElementById("proc-open-folder"),
+          rerunBtn: document.getElementById("proc-rerun"),
+          errorBox: document.getElementById("proc-error"),
+          errorText: document.getElementById("proc-error-text"),
+          retryBtn: document.getElementById("proc-retry"),
+          onRetry: () => window.scrollTo({ top: 0, behavior: "smooth" }),
+        },
+        onStateChange: (job) => {
+          document.getElementById("btn-run-spi").disabled = job.status === "running";
+        },
+      });
+
+      function updateSummary() {
+        const method = document.querySelector('input[name="spi_method"]:checked')?.value || "2";
+        const outName = (document.getElementById("spi-output-name").value || "").trim() || "hasil_spi_web";
+        const extra = document.getElementById("spi-extra").checked;
+
+        document.getElementById("sum-ds").textContent = selectedFile || "-";
+        document.getElementById("sum-method").textContent = method === "2" ? "Metode 2 (Mentor)" : "Metode 1 (Template)";
+        document.getElementById("sum-output").textContent = outName.endsWith(".xlsx") ? outName : `${outName}.xlsx`;
+        document.getElementById("sum-extra").textContent = extra ? "Ya (Dengan Pendukung)" : "Tidak (Hanya SPI)";
+
+        document.getElementById("card-m2").classList.toggle("border-secondary", method === "2");
+        document.getElementById("card-m2").classList.toggle("border-transparent", method !== "2");
+        document.getElementById("card-m1").classList.toggle("border-secondary", method === "1");
+        document.getElementById("card-m1").classList.toggle("border-transparent", method !== "1");
+      }
+
+      async function loadDatasets() {
+        const box = document.getElementById("dataset-list");
+        try {
+          const res = await HidroApp.apiRequest("/api/spi/datasets");
+          const list = res.datasets || [];
+          if (!list.length) {
+            box.innerHTML = `<div class="text-sm text-error py-2">Tidak ada file .xlsx atau .csv di folder dataset/.</div>`;
+            return;
+          }
+          if (!selectedFile || !list.some((d) => d.name === selectedFile)) {
+            selectedFile = list[0].name;
+          }
+          box.innerHTML = list.map((d) => `
+            <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg border ${d.name === selectedFile ? "bg-secondary-fixed/40 border-secondary" : "bg-surface-container-low border-transparent"} cursor-pointer ds-item" data-name="${HidroApp.escapeHtml(d.name)}">
+              <div class="flex items-center gap-3">
+                <input type="radio" name="spi_ds" value="${HidroApp.escapeHtml(d.name)}" ${d.name === selectedFile ? "checked" : ""} class="accent-secondary" />
+                <div>
+                  <div class="font-body-md font-semibold text-on-surface">${HidroApp.escapeHtml(d.name)}</div>
+                  <div class="font-code-sm text-on-surface-variant">${d.size_mb} MB • Diubah: ${d.modified_at}</div>
+                </div>
+              </div>
+              <button type="button" class="btn-preview px-3 py-1 rounded-lg bg-surface-container-lowest text-primary text-xs font-semibold hover:bg-surface-container" data-name="${HidroApp.escapeHtml(d.name)}">Pratinjau</button>
+            </div>
+          `).join("");
+
+          box.querySelectorAll(".ds-item").forEach((el) => {
+            el.addEventListener("click", (e) => {
+              if (e.target.closest(".btn-preview")) return;
+              selectedFile = el.dataset.name;
+              loadDatasets();
+              updateSummary();
+            });
+          });
+          box.querySelectorAll(".btn-preview").forEach((btn) => {
+            btn.addEventListener("click", async () => {
+              try {
+                const pv = await HidroApp.apiRequest(`/api/spi/preview?filename=${encodeURIComponent(btn.dataset.name)}`);
+                document.getElementById("preview-title").textContent = `Pratinjau: ${pv.filename}`;
+                const rows = pv.preview_rows || [];
+                document.getElementById("preview-table").innerHTML = rows.map((r, idx) =>
+                  `<tr class="${idx === 0 ? "font-bold text-primary border-b border-outline-variant" : ""}">${r.map((c) => `<td class="px-2 py-1 whitespace-nowrap">${HidroApp.escapeHtml(c)}</td>`).join("")}</tr>`
+                ).join("");
+                document.getElementById("preview-box").classList.remove("hidden");
+              } catch (err) {
+                HidroApp.showToast(err.message, "error");
+              }
+            });
+          });
+          updateSummary();
+        } catch (err) {
+          box.innerHTML = `<div class="text-sm text-error">${HidroApp.escapeHtml(err.message)}</div>`;
+        }
+      }
+
+      document.getElementById("btn-refresh-ds").addEventListener("click", loadDatasets);
+      document.querySelectorAll('input[name="spi_method"]').forEach((r) => r.addEventListener("change", updateSummary));
+      document.getElementById("spi-output-name").addEventListener("input", updateSummary);
+      document.getElementById("spi-extra").addEventListener("change", updateSummary);
+
+      document.getElementById("btn-reset-spi").addEventListener("click", () => {
+        document.querySelector('input[name="spi_method"][value="2"]').checked = true;
+        document.getElementById("spi-output-name").value = "hasil_spi_web";
+        document.getElementById("spi-das-filter").value = "";
+        document.getElementById("spi-extra").checked = false;
+        document.getElementById("spi-incomplete").checked = false;
+        updateSummary();
+      });
+
+      document.getElementById("btn-run-spi").addEventListener("click", async () => {
+        if (!selectedFile) {
+          HidroApp.showToast("Pilih file dataset terlebih dahulu.", "warn");
+          return;
+        }
+        const payload = {
+          filename: selectedFile,
+          method: Number(document.querySelector('input[name="spi_method"]:checked').value),
+          output_name: document.getElementById("spi-output-name").value,
+          include_extra: document.getElementById("spi-extra").checked,
+          include_incomplete: document.getElementById("spi-incomplete").checked,
+          das_filter: document.getElementById("spi-das-filter").value.trim() || null,
+        };
+        try {
+          const res = await HidroApp.apiRequest("/api/spi/run", {
+            method: "POST",
+            body: JSON.stringify(payload),
+          });
+          monitor.attach(res.job);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        } catch (err) {
+          HidroApp.showToast(err.message, "error");
+        }
+      });
+
+      loadDatasets();
+      monitor.restoreActiveJob();
+    })();
+  </script>
+</body>
+</html>

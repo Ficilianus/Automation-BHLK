@@ -60,24 +60,48 @@ dengan $\Phi^{-1}$ adalah invers fungsi distribusi normal baku (`NORM.S.INV`).
 
 ```text
 .
-├── code/
-│   ├── main.py            # Alur CLI interaktif & argumen opsional
-│   ├── reader.py          # Pembaca dataset (.xlsx/.csv), deteksi hari hilang & bulan tidak lengkap
-│   ├── metode.py          # Perhitungan Metode 1 & Metode 2 (SciPy/NumPy)
-│   ├── builder.py         # Penulis workbook Excel dengan XlsxWriter
-│   ├── validator.py       # Validasi regresi, SciPy, dan LibreOffice headless
-│   └── requirements.txt
-├── dataset/               # Input data debit harian (.xlsx / .csv) [diabaikan Git]
-├── templete/              # Template referensi Excel [diabaikan Git]
-└── data SOS/              # Folder output hasil (.xlsx) [diabaikan Git]
+├── app/                   # Aplikasi Web Lokal (FastAPI + UI Statis Tanpa CDN)
+│   ├── server.py          # Server lokal 127.0.0.1:8000
+│   ├── config.py          # Konfigurasi path terpusat
+│   ├── jobs.py            # Manajer job, antrean tunggal, pembatalan, SSE
+│   ├── api_spi.py         # Endpoint API modul SPI/SSI
+│   ├── api_hujan.py       # Endpoint API modul Curah Hujan
+│   ├── api_files.py       # Endpoint Riwayat, unduh, hapus, buka folder
+│   ├── services_spi.py    # Pembungkus murni kode SPI
+│   ├── services_hujan.py  # Pembungkus murni kode Hujan
+│   └── web/               # HTML/JS/CSS & font lokal (jalan offline)
+├── code/                  # Modul inti & CLI lama SPI/SSI
+├── hujan/                 # Modul inti Analisis Curah Hujan (salinan Proyek B)
+├── design/                # File HTML & PNG referensi desain Stitch
+├── dataset/               # Input data debit harian SPI/SSI (.xlsx / .csv)
+├── dataset_hujan/         # Input data mentah curah hujan per pos (.xlsx)
+├── templete/              # Template referensi Excel SPI
+├── data SOS/              # Lokasi hasil analisis SPI/SSI (.xlsx)
+├── hasil/                 # Lokasi hasil analisis curah hujan (PDF, Excel, grafik/, gabungan/)
+├── requirements.txt       # Dependensi gabungan (SPI + Hujan + FastAPI/Uvicorn)
+└── run_app.bat            # Peluncur otomatis aplikasi web lokal (Windows)
 ```
 
-## Instalasi & Cara Pakai
+## Cara Menjalankan
 
+### 1. Mode Aplikasi Web Lokal (Disarankan)
+Klik dua kali **`run_app.bat`** atau jalankan dari terminal:
+```bat
+run_app.bat
+```
+Skrip akan menyiapkan `.venv`, menginstal `requirements.txt` bila perlu, menjalankan server lokal pada `http://127.0.0.1:8000`, dan membuka browser secara otomatis. Aplikasi berjalan 100% lokal (tanpa hosting, tanpa login, tanpa internet).
+
+### 2. Mode CLI Lama (Tetap Didukung)
 ```bash
-pip install -r code/requirements.txt
+pip install -r requirements.txt
 python code/main.py
 ```
+
+## Lokasi Hasil & Cara Menambah Dataset
+- **Hasil SPI / SSI:** tersimpan di folder `data SOS/` (`.xlsx`).
+- **Hasil Analisis Curah Hujan:** tersimpan di folder `hasil/` (`Laporan_Analisis_Hujan_*.pdf`, `hasil_analisis.xlsx`, `grafik/*.png`, dan data gabungan di `hasil/gabungan/`).
+- **Menambah Dataset SPI/SSI:** letakkan file `.xlsx` atau `.csv` ke folder `dataset/`, lalu klik **Segarkan** di halaman *Analisis SPI / SSI*.
+- **Menambah Dataset Curah Hujan:** letakkan file Excel mentah per pos hujan ke folder `dataset_hujan/`, lalu jalankan tab **Olah & Gabung Data** di halaman *Analisis Data Curah Hujan*.
 
 Pada mode interaktif, program akan menanyakan:
 1. Nomor file dataset dari folder `dataset/`

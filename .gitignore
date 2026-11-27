@@ -1,9 +1,12 @@
 # Data input, template, dan hasil output (tidak di-commit ke Git)
 dataset/
+dataset_hujan/
 templete/
 template/
 output/
 data SOS/
+hasil/
+app/riwayat_jobs.json
 
 # File sensitif, kredensial, dan environment variables
 .env

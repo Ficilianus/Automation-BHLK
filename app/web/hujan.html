@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Analisis Data Curah Hujan - Hidro Toolkit Dashboard</title>
+  <link rel="stylesheet" href="/static/vendor/fonts/inter.css" />
+  <link rel="stylesheet" href="/static/vendor/fonts/material-symbols.css" />
+  <style>
+    @layer base { html, body { margin: 0; padding: 0; } body { overscroll-behavior: none; } }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #c5c5d3; border-radius: 9999px; }
+  </style>
+  <script src="/static/vendor/tailwindcss.js"></script>
+  <script src="/static/tailwind-config.js"></script>
+</head>
+<body class="bg-surface font-body-md text-on-surface antialiased">
+  <!-- Sidebar -->
+  <aside class="fixed left-0 top-0 h-screen w-[260px] bg-primary-container text-on-primary z-50 flex flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
+    <div class="flex flex-col">
+      <div class="p-space-lg flex flex-col gap-space-xs">
+        <div class="flex items-center gap-space-sm">
+          <img alt="Hidro Toolkit Logo" class="h-8 w-8 rounded-lg object-contain bg-white/10 p-0.5" src="/static/vendor/logo.png" />
+          <div class="flex flex-col">
+            <span class="font-headline-md text-headline-md text-on-primary leading-none">Hidro Toolkit</span>
+            <span class="font-label-sm text-label-sm text-primary-fixed-dim leading-none mt-1">Local Web Suite</span>
+          </div>
+        </div>
+        <div class="mt-space-xs">
+          <span class="font-body-sm text-body-sm text-primary-fixed opacity-80">Mesin Hidrologi Otomatis</span>
+        </div>
+      </div>
+      <nav class="flex flex-col gap-space-xs px-space-sm mt-space-md">
+        <a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-primary-fixed-dim hover:bg-primary hover:text-on-primary transition-colors" href="/">
+          <span class="material-symbols-outlined text-[20px]">home</span>
+          <span class="font-body-md text-body-md">Beranda</span>
+        </a>
+        <a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-primary-fixed-dim hover:bg-primary hover:text-on-primary transition-colors" href="/spi">
+          <span class="material-symbols-outlined text-[20px]">ssid_chart</span>
+          <span class="font-body-md text-body-md">Analisis SPI / SSI</span>
+        </a>
+        <a aria-current="page" class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg transition-colors bg-secondary-container text-on-secondary-container font-semibold border-l-4 border-tertiary-fixed" href="/hujan">
+          <span class="material-symbols-outlined text-[20px]">rainy</span>
+          <span class="font-body-md text-body-md">Analisis Data Curah Hujan</span>
+        </a>
+        <a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-primary-fixed-dim hover:bg-primary hover:text-on-primary transition-colors" href="/riwayat">
+          <span class="material-symbols-outlined text-[20px]">inventory_2</span>
+          <span class="font-body-md text-body-md">Riwayat & Hasil</span>
+        </a>
+      </nav>
+    </div>
+    <div class="p-space-md m-space-sm rounded-lg bg-primary/40 flex flex-col gap-space-xs text-primary-fixed">
+      <div class="flex items-center gap-space-xs">
+        <span class="material-symbols-outlined text-[16px] text-tertiary-fixed">storage</span>
+        <span class="font-label-sm text-label-sm">Output: hasil/</span>
+      </div>
+      <div class="flex items-center gap-space-xs">
+        <span class="material-symbols-outlined text-[16px] text-primary-fixed-dim">terminal</span>
+        <span class="font-code-sm text-code-sm text-primary-fixed-dim">127.0.0.1:8000</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Shell -->
+  <div class="pl-[260px]">
+    <header class="fixed top-0 left-[260px] right-0 h-16 bg-surface-container-lowest shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-40 flex items-center justify-between px-space-xl">
+      <div class="flex items-center gap-space-xs font-label-md text-label-md text-on-surface-variant">
+        <span class="text-primary font-semibold">Hidro Toolkit</span>
+        <span>/</span>
+        <span class="text-on-surface font-semibold">Analisis Data Curah Hujan</span>
+      </div>
+      <div class="flex items-center gap-space-md">
+        <div class="flex items-center gap-space-xs bg-surface-container-low px-space-md py-space-xs rounded-full border border-secondary-fixed">
+          <span class="w-2 h-2 rounded-full bg-tertiary-container animate-pulse"></span>
+          <span class="font-label-sm text-label-sm text-on-surface">Server lokal: aktif</span>
+        </div>
+        <button id="btn-open-hasil" class="flex items-center gap-space-xs bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-label-md px-space-md py-space-xs rounded-lg transition-colors" type="button">
+          <span class="material-symbols-outlined text-[18px]">folder_open</span>
+          <span>Buka Folder hasil</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="relative pt-16 bg-surface">
+      <div class="w-full p-space-xl min-h-[calc(100vh-4rem)] flex flex-col gap-space-lg">
+        <!-- Header & 4 Segmented Tabs -->
+        <div class="flex flex-col gap-space-md">
+          <div>
+            <div class="flex items-center gap-space-xs font-label-sm text-label-sm text-secondary uppercase tracking-wider mb-1">
+              <span class="material-symbols-outlined text-[15px]">verified</span>
+              <span>Sistem Verifikasi &amp; Kontrol Kualitas Pos Hujan Hidrologi</span>
+            </div>
+            <h1 class="font-headline-xl text-headline-xl text-primary font-bold tracking-tight">Analisis Data Curah Hujan</h1>
+            <p class="font-body-md text-body-md text-on-surface-variant mt-1">Penggabungan data mentah, cek kelengkapan, serta audit kualitas &amp; konsistensi 10 tahap (PDF + Excel + Grafik).</p>
+          </div>
+
+          <div class="bg-surface-container-low p-1.5 rounded-xl inline-flex flex-wrap gap-1 shadow-sm max-w-fit">
+            <button data-mode="gabung" class="tab-btn px-space-md py-2 rounded-lg font-body-md text-on-surface-variant hover:text-primary transition-all flex items-center gap-space-xs" type="button">
+              <span class="material-symbols-outlined text-[18px]">merge</span>
+              <span>Olah &amp; Gabung Data</span>
+            </button>
+            <button data-mode="cek" class="tab-btn px-space-md py-2 rounded-lg font-body-md text-on-surface-variant hover:text-primary transition-all flex items-center gap-space-xs" type="button">
+              <span class="material-symbols-outlined text-[18px]">flaky</span>
+              <span>Cek Data Kosong</span>
+            </button>
+            <button data-mode="analisis" class="tab-btn px-space-md py-2 rounded-lg font-body-md bg-surface-container-lowest font-semibold text-primary shadow-sm flex items-center gap-space-xs" type="button">
+              <span class="material-symbols-outlined text-[18px] text-tertiary">analytics</span>
+              <span>Analisis Kualitas Lengkap (10 Tahap)</span>
+            </button>
+            <button data-mode="full" class="tab-btn px-space-md py-2 rounded-lg font-body-md text-on-surface-variant hover:text-primary transition-all flex items-center gap-space-xs" type="button">
+              <span class="material-symbols-outlined text-[18px]">play_circle</span>
+              <span>Jalankan Seluruh Alur</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 2-Column Workspace -->
+        <div class="grid grid-cols-12 gap-space-lg items-start">
+          <!-- Left: Parameter Form -->
+          <div class="col-span-12 xl:col-span-4 flex flex-col gap-space-md">
+            <div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-space-md">
+              <div class="flex items-center justify-between pb-space-xs border-b border-surface-container">
+                <div class="flex items-center gap-space-xs text-primary">
+                  <span class="material-symbols-outlined text-[20px]">tune</span>
+                  <span class="font-headline-md font-semibold">Parameter Proses</span>
+                </div>
+                <button id="btn-refresh-hujan" type="button" class="text-xs font-semibold text-secondary hover:text-primary flex items-center gap-1">
+                  <span class="material-symbols-outlined text-[16px]">refresh</span>
+                  <span>Segarkan</span>
+                </button>
+              </div>
+
+              <!-- Section: Tahun & File (untuk mode gabung / cek / full) -->
+              <div id="sec-files" class="hidden flex-col gap-3">
+                <div class="flex items-center justify-between">
+                  <label class="font-label-md font-semibold text-on-surface" id="files-label">Pilih File Dataset</label>
+                  <button id="btn-toggle-all-files" type="button" class="text-xs font-semibold text-secondary hover:underline">Pilih Semua</button>
+                </div>
+                <div id="hujan-file-list" class="max-h-40 overflow-y-auto bg-surface-container-low rounded-lg p-2 flex flex-col gap-1 text-xs"></div>
+              </div>
+
+              <div id="sec-years" class="hidden grid-cols-2 gap-3">
+                <div class="flex flex-col gap-1">
+                  <label class="font-label-md font-semibold text-on-surface">Tahun Awal</label>
+                  <input id="hujan-thn-awal" type="number" value="2014" min="1950" max="2100" class="bg-surface-container-low px-3 py-2 rounded-lg text-sm" />
+                </div>
+                <div class="flex flex-col gap-1">
+                  <label class="font-label-md font-semibold text-on-surface">Tahun Akhir</label>
+                  <input id="hujan-thn-akhir" type="number" value="2023" min="1950" max="2100" class="bg-surface-container-low px-3 py-2 rounded-lg text-sm" />
+                </div>
+              </div>
+
+              <!-- Section: Parameter Analisis 10 Tahap (analisis / full) -->
+              <div id="sec-analisis" class="flex flex-col gap-space-md">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  <div class="flex flex-col gap-1">
+                    <label class="font-label-md font-semibold text-on-surface">Nama Wilayah / DAS</label>
+                    <input id="hujan-wilayah" type="text" value="DAS Citanduy" class="bg-surface-container-low px-3 py-2 rounded-lg text-sm" />
+                  </div>
+                  <div class="flex flex-col gap-1">
+                    <label class="font-label-md font-semibold text-on-surface">Instansi (Opsional)</label>
+                    <input id="hujan-instansi" type="text" placeholder="Kosong = netral" class="bg-surface-container-low px-3 py-2 rounded-lg text-sm" />
+                  </div>
+                </div>
+
+                <div class="flex flex-col gap-1">
+                  <label class="font-label-md font-semibold text-on-surface flex justify-between">
+                    <span>Pos Utama</span>
+                    <span class="text-xs text-secondary" id="stations-hint">Memuat pos...</span>
+                  </label>
+                  <select id="hujan-pos-utama" class="w-full bg-surface-container-low px-3 py-2 rounded-lg text-sm"></select>
+                </div>
+
+                <div class="flex flex-col gap-1">
+                  <label class="font-label-md font-semibold text-on-surface flex justify-between">
+                    <span>Pos Pembanding (Min. 2)</span>
+                    <span id="pb-count" class="text-xs font-code-sm text-secondary">0 Terpilih</span>
+                  </label>
+                  <div id="hujan-pb-list" class="flex flex-wrap gap-1.5 p-2 bg-surface-container-low rounded-lg max-h-36 overflow-y-auto"></div>
+                </div>
+
+                <div class="flex flex-col gap-1.5">
+                  <label class="font-label-md font-semibold text-on-surface">Mode Periode Data</label>
+                  <label class="flex items-center gap-2 p-2 rounded-lg bg-surface-container-low cursor-pointer text-sm">
+                    <input type="radio" name="hujan_period" value="best10" checked class="accent-secondary" />
+                    <div>
+                      <div class="font-semibold text-primary">10 Tahun Terbaik</div>
+                      <div class="text-xs text-on-surface-variant" id="label-best10">Otomatis berdasarkan kelengkapan tertinggi</div>
+                    </div>
+                  </label>
+                  <label class="flex items-center gap-2 p-2 rounded-lg bg-surface-container-low cursor-pointer text-sm">
+                    <input type="radio" name="hujan_period" value="all" class="accent-secondary" />
+                    <div>
+                      <div class="font-semibold text-on-surface">Semua Tahun Tersedia</div>
+                      <div class="text-xs text-on-surface-variant" id="label-all">-</div>
+                    </div>
+                  </label>
+                  <label class="flex items-center gap-2 p-2 rounded-lg bg-surface-container-low cursor-pointer text-sm">
+                    <input type="radio" name="hujan_period" value="custom" class="accent-secondary" />
+                    <span class="font-semibold text-on-surface">Rentang Tanggal Kustom</span>
+                  </label>
+                  <div id="custom-date-box" class="hidden grid-cols-2 gap-2 pt-1">
+                    <input id="hujan-start-date" type="date" class="bg-surface-container-low px-2 py-1.5 rounded-lg text-xs" />
+                    <input id="hujan-end-date" type="date" class="bg-surface-container-low px-2 py-1.5 rounded-lg text-xs" />
+                  </div>
+                </div>
+              </div>
+
+              <button id="btn-run-hujan" type="button" class="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-tertiary-fixed hover:bg-tertiary-fixed-dim text-on-tertiary-fixed font-label-md font-bold shadow-sm transition-colors">
+                <span class="material-symbols-outlined text-[20px]">play_arrow</span>
+                <span id="btn-run-hujan-label">Jalankan Analisis 10 Tahap</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Right: Live Process View -->
+          <div class="col-span-12 xl:col-span-8 flex flex-col gap-space-lg">
+            <div id="hujan-process-panel" class="bg-surface-container-lowest rounded-2xl shadow-lg p-space-xl flex flex-col gap-space-lg relative overflow-hidden">
+              <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-secondary via-tertiary-container to-secondary"></div>
+              <div class="flex flex-wrap items-center justify-between gap-4">
+                <div class="flex flex-col gap-1">
+                  <div id="proc-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container-high text-primary font-label-sm font-semibold max-w-fit">
+                    Siap Dijalankan
+                  </div>
+                  <h2 id="proc-title" class="font-headline-md font-bold text-primary mt-1">Pilih mode &amp; parameter di sebelah kiri lalu klik Jalankan</h2>
+                  <div class="font-code-sm text-on-surface-variant">Waktu Berjalan: <strong id="proc-elapsed" class="text-primary">0 dtk</strong></div>
+                </div>
+                <div class="flex items-center gap-3">
+                  <span id="proc-percent" class="font-headline-xl font-black text-secondary leading-none">0%</span>
+                  <button id="proc-toggle-log" type="button" class="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-surface-container-low hover:bg-surface-container text-primary text-xs font-semibold">
+                    <span class="material-symbols-outlined text-[16px]">terminal</span>
+                    <span>Sembunyikan Log</span>
+                  </button>
+                  <button id="proc-cancel" type="button" class="hidden flex items-center gap-1.5 px-3 py-2 rounded-lg bg-error-container/50 hover:bg-error-container text-error text-xs font-semibold">
+                    <span class="material-symbols-outlined text-[16px]">cancel</span>
+                    <span>Batalkan Proses</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="w-full h-4 bg-surface-container-low rounded-full overflow-hidden p-0.5">
+                <div id="proc-bar" class="h-full bg-secondary rounded-full transition-all duration-300" style="width: 0%;"></div>
+              </div>
+
+              <div id="proc-stages" class="grid grid-cols-1 md:grid-cols-2 gap-2"></div>
+
+              <div class="flex flex-col gap-1">
+                <div class="flex items-center gap-1.5 text-xs font-semibold text-on-surface">
+                  <span class="material-symbols-outlined text-[16px] text-secondary">terminal</span>
+                  <span>Log Proses Langsung</span>
+                </div>
+                <div id="proc-logs" class="bg-primary text-surface-variant font-code-sm p-space-md rounded-xl h-48 overflow-y-auto flex flex-col gap-1">
+                  <div class="text-primary-fixed-dim">Menunggu eksekusi...</div>
+                </div>
+              </div>
+
+              <div id="proc-done" class="hidden bg-surface-container-low p-4 rounded-xl flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <span class="material-symbols-outlined text-secondary text-[28px]">task_alt</span>
+                  <div>
+                    <div class="font-headline-md font-bold text-primary">Proses Selesai!</div>
+                    <div id="proc-done-text" class="font-body-sm text-on-surface-variant"></div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2">
+                  <button id="proc-open-folder" type="button" class="px-3 py-2 rounded-lg bg-surface-container-lowest text-primary text-xs font-semibold hover:bg-surface-container">Buka Folder Hasil</button>
+                  <button id="proc-download" type="button" class="px-4 py-2 rounded-lg bg-secondary text-on-secondary text-xs font-semibold hover:bg-primary">Unduh File</button>
+                  <button id="proc-rerun" type="button" class="px-3 py-2 rounded-lg bg-tertiary-fixed text-on-tertiary-fixed text-xs font-semibold hover:bg-tertiary-fixed-dim">Jalankan Lagi</button>
+                </div>
+              </div>
+
+              <div id="proc-error" class="hidden bg-error-container/30 p-4 rounded-xl flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <span class="material-symbols-outlined text-error text-[28px]">error</span>
+                  <div>
+                    <div class="font-headline-md font-bold text-error">Proses Terhenti / Gagal</div>
+                    <div id="proc-error-text" class="font-body-sm text-on-surface"></div>
+                  </div>
+                </div>
+                <button id="proc-retry" type="button" class="px-4 py-2 rounded-lg bg-error text-on-error text-xs font-semibold">Coba Lagi</button>
+              </div>
+            </div>
+
+            <!-- Tabel Rekap Kelengkapan (untuk mode gabung / cek) -->
+            <div id="rekap-card" class="hidden bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-3">
+              <h3 class="font-headline-md font-bold text-primary">Hasil Rekap Kelengkapan Data Curah Hujan</h3>
+              <div class="overflow-x-auto max-h-96">
+                <table class="w-full text-xs text-left border-collapse">
+                  <thead class="bg-surface-container text-primary sticky top-0">
+                    <tr>
+                      <th class="p-2">Pos Hujan</th>
+                      <th class="p-2">Tahun</th>
+                      <th class="p-2">Total</th>
+                      <th class="p-2">Terisi</th>
+                      <th class="p-2">Null</th>
+                      <th class="p-2">% Null</th>
+                      <th class="p-2">Status</th>
+                      <th class="p-2">Rincian</th>
+                    </tr>
+                  </thead>
+                  <tbody id="rekap-tbody" class="divide-y divide-surface-container"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+  <script>
+    (function () {
+      let currentMode = "analisis";
+      let sourcesData = [];
+      let stationsInfo = { stations: [] };
+      let selectedPembanding = new Set();
+
+      document.getElementById("btn-open-hasil").addEventListener("click", () => HidroApp.openFolder("hujan"));
+
+      const monitor = new HidroApp.ProcessMonitor({
+        kind: "hujan",
+        els: {
+          container: document.getElementById("hujan-process-panel"),
+          title: document.getElementById("proc-title"),
+          badge: document.getElementById("proc-badge"),
+          percentText: document.getElementById("proc-percent"),
+          progressBar: document.getElementById("proc-bar"),
+          elapsed: document.getElementById("proc-elapsed"),
+          stages: document.getElementById("proc-stages"),
+          logsBox: document.getElementById("proc-logs"),
+          logsToggleBtn: document.getElementById("proc-toggle-log"),
+          cancelBtn: document.getElementById("proc-cancel"),
+          doneBox: document.getElementById("proc-done"),
+          doneText: document.getElementById("proc-done-text"),
+          downloadBtn: document.getElementById("proc-download"),
+          openFolderBtn: document.getElementById("proc-open-folder"),
+          rerunBtn: document.getElementById("proc-rerun"),
+          errorBox: document.getElementById("proc-error"),
+          errorText: document.getElementById("proc-error-text"),
+          retryBtn: document.getElementById("proc-retry"),
+        },
+        onStateChange: (job) => {
+          document.getElementById("btn-run-hujan").disabled = job.status === "running";
+        },
+        onCompleted: (job) => {
+          loadAllMetadata();
+          if (job.result && Array.isArray(job.result.rekap)) {
+            renderRekapTable(job.result.rekap);
+          }
+        },
+      });
+
+      function renderRekapTable(rekap) {
+        const card = document.getElementById("rekap-card");
+        const tbody = document.getElementById("rekap-tbody");
+        if (!rekap || !rekap.length) {
+          card.classList.add("hidden");
+          return;
+        }
+        card.classList.remove("hidden");
+        tbody.innerHTML = rekap.map((r) => `
+          <tr class="hover:bg-surface-container-low">
+            <td class="p-2 font-semibold">${HidroApp.escapeHtml(r["Pos Hujan"])}</td>
+            <td class="p-2 font-code-sm">${r["Tahun"]}</td>
+            <td class="p-2">${r["Total Hari"]}</td>
+            <td class="p-2 text-emerald-700 font-semibold">${r["Terisi"]}</td>
+            <td class="p-2 text-error font-semibold">${r["Null"]}</td>
+            <td class="p-2 font-code-sm">${HidroApp.escapeHtml(r["Persen Null"])}</td>
+            <td class="p-2">${HidroApp.escapeHtml(r["Status"])}</td>
+            <td class="p-2 text-on-surface-variant">${HidroApp.escapeHtml(r["Rincian"])}</td>
+          </tr>
+        `).join("");
+      }
+
+      function setMode(mode) {
+        currentMode = mode;
+        document.querySelectorAll(".tab-btn").forEach((b) => {
+          const active = b.dataset.mode === mode;
+          b.className = active
+            ? "tab-btn px-space-md py-2 rounded-lg font-body-md bg-surface-container-lowest font-semibold text-primary shadow-sm flex items-center gap-space-xs"
+            : "tab-btn px-space-md py-2 rounded-lg font-body-md text-on-surface-variant hover:text-primary transition-all flex items-center gap-space-xs";
+        });
+
+        const secFiles = document.getElementById("sec-files");
+        const secYears = document.getElementById("sec-years");
+        const secAnalisis = document.getElementById("sec-analisis");
+
+        secFiles.classList.toggle("hidden", mode === "analisis");
+        secFiles.classList.toggle("flex", mode !== "analisis");
+        secYears.classList.toggle("hidden", mode !== "gabung" && mode !== "full");
+        secYears.classList.toggle("grid", mode === "gabung" || mode === "full");
+        secAnalisis.classList.toggle("hidden", mode === "gabung" || mode === "cek");
+
+        const labels = {
+          gabung: "Jalankan Olah & Gabung Data",
+          cek: "Jalankan Cek Data Kosong",
+          analisis: "Jalankan Analisis 10 Tahap",
+          full: "Jalankan Seluruh Alur (Gabung -> Analisis)",
+        };
+        document.getElementById("btn-run-hujan-label").textContent = labels[mode];
+        renderFileList();
+      }
+
+      function renderFileList() {
+        const key = currentMode === "cek" ? "gabungan" : "dataset_hujan";
+        const src = sourcesData.find((s) => s.key === key);
+        const list = src ? src.files : [];
+        document.getElementById("files-label").textContent =
+          currentMode === "cek" ? "File di hasil/gabungan/" : "File Mentah di dataset_hujan/";
+        const box = document.getElementById("hujan-file-list");
+        if (!list.length) {
+          box.innerHTML = `<div class="text-on-surface-variant p-2">Belum ada file di folder ini.</div>`;
+          return;
+        }
+        box.innerHTML = list.map((name) => `
+          <label class="flex items-center gap-2 p-1 rounded hover:bg-surface-container cursor-pointer">
+            <input type="checkbox" class="hujan-file-cb accent-secondary" value="${HidroApp.escapeHtml(name)}" checked />
+            <span class="truncate">${HidroApp.escapeHtml(name)}</span>
+          </label>
+        `).join("");
+      }
+
+      function renderStations() {
+        const sel = document.getElementById("hujan-pos-utama");
+        const pbBox = document.getElementById("hujan-pb-list");
+        const stations = stationsInfo.stations || [];
+
+        if (!stations.length) {
+          document.getElementById("stations-hint").textContent = "Belum ada data gabungan";
+          sel.innerHTML = `<option value="">-- Jalankan Olah & Gabung dulu --</option>`;
+          pbBox.innerHTML = `<span class="text-xs text-on-surface-variant">Belum ada pos tersedia.</span>`;
+          return;
+        }
+
+        document.getElementById("stations-hint").textContent = `${stations.length} pos tersedia`;
+        const prevUtama = sel.value;
+        sel.innerHTML = stations.map((p) => `<option value="${HidroApp.escapeHtml(p)}">${HidroApp.escapeHtml(p)}</option>`).join("");
+        if (prevUtama && stations.includes(prevUtama)) sel.value = prevUtama;
+
+        const posUtama = sel.value;
+        const others = stations.filter((p) => p !== posUtama);
+        if (selectedPembanding.size === 0) {
+          others.forEach((p) => selectedPembanding.add(p));
+        } else {
+          selectedPembanding.delete(posUtama);
+        }
+
+        pbBox.innerHTML = others.map((p) => {
+          const checked = selectedPembanding.has(p);
+          return `
+            <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs cursor-pointer ${checked ? "bg-secondary text-on-secondary font-semibold" : "bg-surface-container-lowest text-on-surface"}">
+              <input type="checkbox" class="pb-cb hidden" value="${HidroApp.escapeHtml(p)}" ${checked ? "checked" : ""} />
+              <span>${HidroApp.escapeHtml(p)}</span>
+            </label>
+          `;
+        }).join("");
+
+        pbBox.querySelectorAll(".pb-cb").forEach((cb) => {
+          cb.addEventListener("change", () => {
+            if (cb.checked) selectedPembanding.add(cb.value);
+            else selectedPembanding.delete(cb.value);
+            renderStations();
+          });
+        });
+
+        document.getElementById("pb-count").textContent = `${selectedPembanding.size} Terpilih`;
+        document.getElementById("label-best10").textContent = stationsInfo.best_10y_start
+          ? `${stationsInfo.best_10y_start.slice(0, 4)} s/d ${stationsInfo.best_10y_end.slice(0, 4)} (kelengkapan tertinggi)`
+          : "Otomatis";
+        document.getElementById("label-all").textContent = stationsInfo.min_date
+          ? `${stationsInfo.min_date} s/d ${stationsInfo.max_date}`
+          : "-";
+      }
+
+      async function loadAllMetadata() {
+        try {
+          const [srcRes, stRes] = await Promise.all([
+            HidroApp.apiRequest("/api/hujan/sources"),
+            HidroApp.apiRequest("/api/hujan/stations?source=gabungan"),
+          ]);
+          sourcesData = srcRes.sources || [];
+          stationsInfo = stRes;
+          renderFileList();
+          renderStations();
+        } catch (err) {
+          HidroApp.showToast(err.message, "error");
+        }
+      }
+
+      document.querySelectorAll(".tab-btn").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
+      document.getElementById("btn-refresh-hujan").addEventListener("click", loadAllMetadata);
+      document.getElementById("hujan-pos-utama").addEventListener("change", () => {
+        selectedPembanding.clear();
+        renderStations();
+      });
+
+      document.getElementById("btn-toggle-all-files").addEventListener("click", () => {
+        const cbs = Array.from(document.querySelectorAll(".hujan-file-cb"));
+        const allChecked = cbs.every((c) => c.checked);
+        cbs.forEach((c) => (c.checked = !allChecked));
+      });
+
+      document.querySelectorAll('input[name="hujan_period"]').forEach((r) => {
+        r.addEventListener("change", () => {
+          const isCustom = document.querySelector('input[name="hujan_period"]:checked').value === "custom";
+          const box = document.getElementById("custom-date-box");
+          box.classList.toggle("hidden", !isCustom);
+          box.classList.toggle("grid", isCustom);
+        });
+      });
+
+      document.getElementById("btn-run-hujan").addEventListener("click", async () => {
+        const filesChecked = Array.from(document.querySelectorAll(".hujan-file-cb:checked")).map((c) => c.value);
+        const periodMode = document.querySelector('input[name="hujan_period"]:checked').value;
+
+        const payload = {
+          mode: currentMode,
+          source_folder: currentMode === "gabung" ? "dataset_hujan" : "gabungan",
+          raw_folder: "dataset_hujan",
+          files: filesChecked.length ? filesChecked : null,
+          tahun_awal: Number(document.getElementById("hujan-thn-awal").value || 2014),
+          tahun_akhir: Number(document.getElementById("hujan-thn-akhir").value || 2023),
+          wilayah: document.getElementById("hujan-wilayah").value.trim() || "DAS Citanduy",
+          instansi: document.getElementById("hujan-instansi").value.trim(),
+          pos_utama: document.getElementById("hujan-pos-utama").value,
+          pos_pembanding: Array.from(selectedPembanding),
+          period_mode: periodMode,
+          start_date: document.getElementById("hujan-start-date").value || null,
+          end_date: document.getElementById("hujan-end-date").value || null,
+        };
+
+        try {
+          document.getElementById("rekap-card").classList.add("hidden");
+          const res = await HidroApp.apiRequest("/api/hujan/run", {
+            method: "POST",
+            body: JSON.stringify(payload),
+          });
+          monitor.attach(res.job);
+        } catch (err) {
+          HidroApp.showToast(err.message, "error");
+        }
+      });
+
+      setMode("analisis");
+      loadAllMetadata();
+      monitor.restoreActiveJob();
+    })();
+  </script>
+</body>
+</html>

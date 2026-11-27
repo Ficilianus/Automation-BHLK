@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+
+<html lang="id"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{colors:{"on-secondary-fixed":"#00174b","on-background":"#131b2e","outline":"#757682","surface-container-low":"#f2f3ff","on-secondary-container":"#fefcff","background":"#faf8ff","tertiary":"#735c00","secondary-fixed":"#dbe1ff","on-error-container":"#93000a","surface-container-high":"#e2e7ff","secondary-fixed-dim":"#b4c5ff","surface-variant":"#dae2fd","secondary":"#0051d5","on-primary":"#ffffff","on-secondary-fixed-variant":"#003ea8","outline-variant":"#c5c5d3","surface-dim":"#d2d9f4","error":"#ba1a1a","on-primary-fixed-variant":"#264191","inverse-on-surface":"#eef0ff","on-tertiary":"#ffffff","on-primary-container":"#90a8ff","surface-container":"#eaedff","surface-container-lowest":"#ffffff","tertiary-container":"#cea700","on-tertiary-container":"#4e3e00","primary-fixed-dim":"#b6c4ff","on-tertiary-fixed-variant":"#574500","on-surface":"#131b2e","primary-fixed":"#dce1ff","on-secondary":"#ffffff","surface":"#faf8ff","primary-container":"#1e3a8a","primary":"#00236f","surface-tint":"#4059aa","on-tertiary-fixed":"#231b00","on-error":"#ffffff","surface-bright":"#faf8ff","inverse-primary":"#b6c4ff","error-container":"#ffdad6","secondary-container":"#316bf3","inverse-surface":"#283044","surface-container-highest":"#dae2fd","on-surface-variant":"#444651","tertiary-fixed":"#ffe083","on-primary-fixed":"#00164e","tertiary-fixed-dim":"#eec200"},borderRadius:{DEFAULT:"0.25rem",lg:"0.5rem",xl:"0.75rem",full:"9999px"},spacing:{"margin-compact":"1.25rem","space-md":"1rem","space-lg":"1.5rem","gutter-dense":"1rem","space-xl":"2rem","margin":"2rem","space-sm":"0.5rem","gutter":"1.5rem","space-xs":"0.25rem"},fontFamily:{"body-sm":["Inter"],"body-lg":["Inter"],"headline-lg":["Inter"],"label-sm":["Inter"],"code-md":["JetBrains Mono"],"body-md":["Inter"],"code-sm":["JetBrains Mono"],"headline-md":["Inter"],"headline-xl":["Inter"],"label-md":["Inter"]},fontSize:{"body-sm":["12px",{lineHeight:"16px",fontWeight:"400"}],"body-lg":["16px",{lineHeight:"24px",fontWeight:"400"}],"headline-lg":["24px",{lineHeight:"32px",letterSpacing:"-0.015em",fontWeight:"600"}],"label-sm":["11px",{lineHeight:"14px",letterSpacing:"0.03em",fontWeight:"600"}],"code-md":["13px",{lineHeight:"20px",fontWeight:"400"}],"body-md":["14px",{lineHeight:"20px",fontWeight:"400"}],"code-sm":["11px",{lineHeight:"16px",fontWeight:"500"}],"headline-md":["18px",{lineHeight:"26px",letterSpacing:"-0.01em",fontWeight:"600"}],"headline-xl":["30px",{lineHeight:"38px",letterSpacing:"-0.02em",fontWeight:"700"}],"label-md":["13px",{lineHeight:"18px",fontWeight:"500"}]}}}}</script></head><body class="bg-surface font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-screen w-[260px] bg-primary-container text-on-primary z-50 flex flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="flex flex-col"><div class="p-space-lg flex flex-col gap-space-xs"><div class="flex items-center gap-space-sm"><img alt="Hidro Toolkit Logo" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/ALJJyrAYr3Jw_O4waolqHa0l5c6jEplBF-VgJMgPGMACgVVo5Tx2nmxl_Z5EsZMv6XSYtstMwQ0lKF6rxnclvWHDpXze3PJCtVNvbkfurRByS4Fz9A6cBO206ExQdq-Y4cYj_PA8VK_b6FNkJ-5R_4OU2SYMe0y4PYbmJ6c5JLV1i09ooBQCy5wjwGZHVqL79Wz_P3ZO23dtw9LB7EsPn6dtnYX3S8u4W6vevA2arXZvxhdYOA"/><div class="flex flex-col"><div class="flex items-center gap-space-xs"><span class="font-headline-md text-headline-md text-on-primary leading-none">Hidro Toolkit</span></div><span class="font-label-sm text-label-sm text-primary-fixed-dim leading-none mt-1">v2.4 Local Build</span></div></div><div class="mt-space-xs"><span class="font-body-sm text-body-sm text-primary-fixed opacity-80">Mesin Hidrologi Otomatis</span></div></div><nav class="flex flex-col gap-space-xs px-space-sm mt-space-md" data-active-classes="bg-secondary-container text-on-secondary-container font-semibold border-l-4 border-tertiary-fixed"><a aria-current="page" class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg transition-colors bg-secondary-container text-on-secondary-container font-semibold border-l-4 border-tertiary-fixed" data-path="beranda" href="#"><span class="material-symbols-outlined text-[20px]">home</span><span class="font-body-md text-body-md">Beranda</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-primary-fixed-dim hover:bg-primary hover:text-on-primary transition-colors" data-path="analisis-spi-ssi" href="#"><span class="material-symbols-outlined text-[20px]">ssid_chart</span><span class="font-body-md text-body-md">Analisis SPI / SSI</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-primary-fixed-dim hover:bg-primary hover:text-on-primary transition-colors" data-path="analisis-data-curah-hujan" href="#"><span class="material-symbols-outlined text-[20px]">rainy</span><span class="font-body-md text-body-md">Analisis Data Curah Hujan</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-primary-fixed-dim hover:bg-primary hover:text-on-primary transition-colors" data-path="riwayat-hasil" href="#"><span class="material-symbols-outlined text-[20px]">inventory_2</span><span class="font-body-md text-body-md">Riwayat & Hasil</span></a></nav></div><div class="p-space-md m-space-sm rounded-lg bg-primary/40 flex flex-col gap-space-xs text-primary-fixed"><div class="flex items-center gap-space-xs"><span class="material-symbols-outlined text-[16px] text-tertiary-fixed">storage</span><span class="font-label-sm text-label-sm">Penyimpanan SOS: 4.8 GB bebas</span></div><div class="flex items-center gap-space-xs"><span class="material-symbols-outlined text-[16px] text-primary-fixed-dim">terminal</span><span class="font-code-sm text-code-sm text-primary-fixed-dim">localhost:8080</span></div></div></aside><div class="pl-[260px]"><header class="fixed top-0 left-[260px] right-0 h-16 bg-surface-container-lowest shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-40 flex items-center justify-between px-space-xl"><div class="flex items-center gap-space-md"><img alt="Hidro Toolkit Logo" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/ALJJyrAYr3Jw_O4waolqHa0l5c6jEplBF-VgJMgPGMACgVVo5Tx2nmxl_Z5EsZMv6XSYtstMwQ0lKF6rxnclvWHDpXze3PJCtVNvbkfurRByS4Fz9A6cBO206ExQdq-Y4cYj_PA8VK_b6FNkJ-5R_4OU2SYMe0y4PYbmJ6c5JLV1i09ooBQCy5wjwGZHVqL79Wz_P3ZO23dtw9LB7EsPn6dtnYX3S8u4W6vevA2arXZvxhdYOA"/><div class="flex items-center gap-space-xs font-label-md text-label-md text-on-surface-variant"><span class="text-primary font-semibold">Hidro Toolkit</span><span>/</span><span class="text-on-surface font-semibold">Workspace</span></div></div><div class="flex items-center gap-space-md"><div class="flex items-center gap-space-xs bg-surface-container-low px-space-md py-space-xs rounded-full border border-secondary-fixed"><span class="w-2 h-2 rounded-full bg-tertiary-container animate-pulse"></span><span class="font-label-sm text-label-sm text-on-surface">Server lokal: aktif</span></div><div class="flex items-center gap-space-xs bg-surface-container px-space-sm py-space-xs rounded-lg text-on-surface-variant"><span class="material-symbols-outlined text-[16px]">code</span><span class="font-code-sm text-code-sm">Python 3.11 (SciPy/Pandas)</span></div><button class="flex items-center gap-space-xs bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-label-md px-space-md py-space-xs rounded-lg transition-colors" type="button"><span class="material-symbols-outlined text-[18px]">folder_open</span><span>Buka Folder Kerja</span></button><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></header><main class="relative pt-16 bg-surface"><div class="w-full p-space-xl min-h-[calc(100vh-4rem)]"><div class="flex flex-col w-full gap-space-xl">
+<!-- Top Greeting & Telemetry Metric Cards -->
+<section class="flex flex-col gap-space-lg">
+<div class="flex flex-col md:flex-row md:items-end justify-between gap-space-md">
+<div class="flex flex-col gap-space-xs max-w-3xl">
+<div class="flex items-center gap-space-xs">
+<span class="inline-block w-2.5 h-2.5 rounded-full bg-secondary-container"></span>
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-secondary">Workspace Operasional Lokal</span>
+</div>
+<h1 class="font-headline-xl text-headline-xl text-on-surface tracking-tight">Konsol Otomasi Hidrologi Lokal</h1>
+<p class="font-body-lg text-body-lg text-on-surface-variant leading-relaxed">
+          Alat komputasi cepat untuk pemrosesan deret waktu curah hujan dan indeks kekeringan meteorologis langsung dari penyimpanan lokal komputer Anda.
+        </p>
+</div>
+<div class="flex items-center gap-space-sm self-start md:self-end">
+<button class="flex items-center gap-space-xs px-space-md py-space-sm rounded-lg bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-label-md transition-colors shadow-sm" type="button">
+<span class="material-symbols-outlined text-[18px]">terminal</span>
+<span>Terminal SOS</span>
+</button>
+<button class="flex items-center gap-space-xs px-space-md py-space-sm rounded-lg bg-tertiary-fixed hover:bg-tertiary-fixed-dim text-on-tertiary-fixed font-label-md text-label-md transition-colors shadow-sm font-semibold" type="button">
+<span class="material-symbols-outlined text-[18px]">play_arrow</span>
+<span>Batch Eksekusi</span>
+</button>
+</div>
+</div>
+<!-- Mini Metric Cards (Telemetry Row) -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-gutter">
+<!-- Metric 1 -->
+<div class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-space-lg shadow-sm flex flex-col justify-between">
+<div class="absolute right-0 top-0 translate-x-2 -translate-y-2 w-24 h-24 bg-surface-container-low rounded-full pointer-events-none opacity-60"></div>
+<div class="flex items-start justify-between">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Struktur Data Siap</span>
+<span class="font-headline-lg text-headline-lg font-bold text-on-surface mt-space-xs">14 Berkas Excel</span>
+</div>
+<div class="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[22px]">table_view</span>
+</div>
+</div>
+<div class="flex items-center gap-space-xs mt-space-md pt-space-xs text-on-surface-variant">
+<span class="material-symbols-outlined text-[16px] text-secondary">check_circle</span>
+<span class="font-code-sm text-code-sm">Validasi skema kolom 100% lolos</span>
+</div>
+</div>
+<!-- Metric 2 -->
+<div class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-space-lg shadow-sm flex flex-col justify-between">
+<div class="absolute right-0 top-0 translate-x-2 -translate-y-2 w-24 h-24 bg-surface-container-low rounded-full pointer-events-none opacity-60"></div>
+<div class="flex items-start justify-between">
+<div class="flex flex-col">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Hasil Hari Ini</span>
+<span class="font-headline-lg text-headline-lg font-bold text-on-surface mt-space-xs">6 Analisis Selesai</span>
+</div>
+<div class="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-secondary">
+<span class="material-symbols-outlined text-[22px]">history_edu</span>
+</div>
+</div>
+<div class="flex items-center gap-space-xs mt-space-md pt-space-xs text-on-surface-variant">
+<span class="w-2 h-2 rounded-full bg-tertiary-container"></span>
+<span class="font-code-sm text-code-sm">Total waktu kalkulasi: 32.8 detik</span>
+</div>
+</div>
+<!-- Metric 3 -->
+<div class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-space-lg shadow-sm flex flex-col justify-between">
+<div class="absolute right-0 top-0 translate-x-2 -translate-y-2 w-24 h-24 bg-surface-container-low rounded-full pointer-events-none opacity-60"></div>
+<div class="flex items-start justify-between">
+<div class="flex flex-col min-w-0">
+<span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Folder SOS Aktif</span>
+<span class="font-code-md text-code-md font-semibold text-primary truncate mt-space-xs" title="C:/hidro-toolkit/data_SOS">C:/hidro-toolkit/data_SOS</span>
+</div>
+<div class="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-primary-container shrink-0">
+<span class="material-symbols-outlined text-[22px]">folder_special</span>
+</div>
+</div>
+<div class="flex items-center gap-space-xs mt-space-md pt-space-xs text-on-surface-variant">
+<span class="material-symbols-outlined text-[16px] text-tertiary">lock</span>
+<span class="font-code-sm text-code-sm">Akses baca/tulis diizinkan</span>
+</div>
+</div>
+</div>
+</section>
+<!-- Two Primary Tool Cards (Bento Execution Panel) -->
+<section class="grid grid-cols-1 lg:grid-cols-2 gap-gutter">
+<!-- Card 1: SPI / SSI Analysis -->
+<div class="rounded-xl bg-surface-container-lowest p-space-xl shadow-sm flex flex-col justify-between relative overflow-hidden group hover:shadow-md transition-shadow">
+<div class="flex flex-col gap-space-md">
+<!-- Badge & Icon Header -->
+<div class="flex items-center justify-between">
+<span class="inline-flex items-center gap-1.5 px-space-sm py-0.5 rounded-full bg-surface-container-high text-primary font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]">water_damage</span>
+            Otomasi Kekeringan Hidrologi
+          </span>
+<div class="w-12 h-12 rounded-xl bg-surface-container flex items-center justify-center text-primary relative">
+<span class="material-symbols-outlined text-[28px] text-secondary">ssid_chart</span>
+<span class="absolute bottom-1 right-1 w-2.5 h-2.5 rounded-full bg-tertiary-fixed shadow-sm"></span>
+</div>
+</div>
+<!-- Title & Descriptive Narrative -->
+<div>
+<h2 class="font-headline-lg text-headline-lg font-bold text-on-surface">Analisis SPI / SSI</h2>
+<p class="font-body-md text-body-md text-on-surface-variant mt-space-xs leading-relaxed">
+            Hitung Standardized Precipitation Index (SPI) dan Standardized Streamflow Index (SSI) dengan metode pencocokan distribusi Gamma (Thom/MLE) dan Method of Moments pada skala 1, 3, 6, hingga 12 bulanan secara masal per DAS.
+          </p>
+</div>
+<!-- Technical Capabilities Blueprint List -->
+<div class="p-space-md rounded-lg bg-surface-container-low flex flex-col gap-space-sm my-space-xs">
+<div class="flex items-center gap-space-sm">
+<div class="w-5 h-5 rounded-full bg-secondary-fixed flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[14px] text-primary">check</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface font-medium">Otomasi perhitungan multi-skala (SPI-1 s/d SPI-24)</span>
+</div>
+<div class="flex items-center gap-space-sm">
+<div class="w-5 h-5 rounded-full bg-secondary-fixed flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[14px] text-primary">check</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface font-medium">Klasifikasi tingkat keparahan kekeringan standar McKee</span>
+</div>
+<div class="flex items-center gap-space-sm">
+<div class="w-5 h-5 rounded-full bg-secondary-fixed flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[14px] text-primary">check</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface font-medium">Ekspor otomatis lembar kerja data pendukung & format SOS</span>
+</div>
+</div>
+</div>
+<!-- Action Footer -->
+<div class="mt-space-lg pt-space-md flex items-center justify-between">
+<div class="flex items-center gap-space-xs text-on-surface-variant">
+<span class="material-symbols-outlined text-[16px]">speed</span>
+<span class="font-code-sm text-code-sm">SciPy Gamma Fit: ~0.14 dtk/pos</span>
+</div>
+<button class="inline-flex items-center gap-space-sm px-space-lg py-space-sm rounded-lg bg-secondary hover:bg-on-secondary-fixed-variant text-on-secondary font-label-md text-label-md font-semibold transition-colors shadow-sm" type="button">
+<span>Buka Alat SPI / SSI</span>
+<span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+</button>
+</div>
+</div>
+<!-- Card 2: Rainfall Data Analysis -->
+<div class="rounded-xl bg-surface-container-lowest p-space-xl shadow-sm flex flex-col justify-between relative overflow-hidden group hover:shadow-md transition-shadow">
+<div class="flex flex-col gap-space-md">
+<!-- Badge & Icon Header -->
+<div class="flex items-center justify-between">
+<span class="inline-flex items-center gap-1.5 px-space-sm py-0.5 rounded-full bg-surface-container-high text-primary-container font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]">verified</span>
+            Audit Kualitas & Laporan Rekayasa
+          </span>
+<div class="w-12 h-12 rounded-xl bg-surface-container flex items-center justify-center text-primary-container relative">
+<span class="material-symbols-outlined text-[28px] text-primary">rainy</span>
+<span class="absolute bottom-1 right-1 w-2.5 h-2.5 rounded-full bg-tertiary-fixed shadow-sm"></span>
+</div>
+</div>
+<!-- Title & Descriptive Narrative -->
+<div>
+<h2 class="font-headline-lg text-headline-lg font-bold text-on-surface">Analisis Data Curah Hujan</h2>
+<p class="font-body-md text-body-md text-on-surface-variant mt-space-xs leading-relaxed">
+            Audit kualitas komprehensif 10 tahap untuk deret data pos hujan: deteksi data hilang, koreksi homogenitas ganda (Double Mass Curve), kurva durasi massa, pengisian celah data, hingga penerbitan laporan PDF & matriks Excel.
+          </p>
+</div>
+<!-- Technical Capabilities Blueprint List -->
+<div class="p-space-md rounded-lg bg-surface-container-low flex flex-col gap-space-sm my-space-xs">
+<div class="flex items-center gap-space-sm">
+<div class="w-5 h-5 rounded-full bg-primary-fixed flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[14px] text-primary">check</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface font-medium">Pipeline 10 tahap audit otomatis standar Ditjen SDA</span>
+</div>
+<div class="flex items-center gap-space-sm">
+<div class="w-5 h-5 rounded-full bg-primary-fixed flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[14px] text-primary">check</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface font-medium">Perbandingan multi-pos (pos utama vs pos pembanding)</span>
+</div>
+<div class="flex items-center gap-space-sm">
+<div class="w-5 h-5 rounded-full bg-primary-fixed flex items-center justify-center shrink-0">
+<span class="material-symbols-outlined text-[14px] text-primary">check</span>
+</div>
+<span class="font-body-sm text-body-sm text-on-surface font-medium">Deteksi outlier dan visualisasi curah hujan ekstrem</span>
+</div>
+</div>
+</div>
+<!-- Action Footer -->
+<div class="mt-space-lg pt-space-md flex items-center justify-between">
+<div class="flex items-center gap-space-xs text-on-surface-variant">
+<span class="material-symbols-outlined text-[16px]">rule</span>
+<span class="font-code-sm text-code-sm">Validasi QA: R² > 0.95 otomatis</span>
+</div>
+<button class="inline-flex items-center gap-space-sm px-space-lg py-space-sm rounded-lg bg-secondary hover:bg-on-secondary-fixed-variant text-on-secondary font-label-md text-label-md font-semibold transition-colors shadow-sm" type="button">
+<span>Buka Audit Curah Hujan</span>
+<span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+</button>
+</div>
+</div>
+</section>
+<!-- Recent Activity / Processing History Table Section -->
+<section class="flex flex-col gap-space-md">
+<!-- Header Controls & Filters -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm">
+<div class="flex items-center gap-space-sm">
+<div class="w-8 h-8 rounded-lg bg-surface-container flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[20px]">manage_history</span>
+</div>
+<div>
+<h3 class="font-headline-md text-headline-md font-semibold text-on-surface">Aktivitas & Riwayat Pemrosesan Terbaru</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Log eksekusi mesin komputasi lokal dan status output dokumen</p>
+</div>
+</div>
+<div class="flex items-center gap-space-xs self-start sm:self-auto bg-surface-container-low p-1 rounded-lg">
+<button class="px-space-md py-space-xs rounded-md bg-surface-container-lowest text-primary font-label-sm text-label-sm font-semibold shadow-sm transition-all" id="filter-all" type="button">Semua</button>
+<button class="px-space-md py-space-xs rounded-md text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm transition-all" id="filter-spi" type="button">SPI / SSI</button>
+<button class="px-space-md py-space-xs rounded-md text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm transition-all" id="filter-rain" type="button">Curah Hujan</button>
+<button class="ml-space-xs flex items-center gap-1 text-primary hover:text-secondary px-space-sm py-space-xs rounded font-label-sm text-label-sm transition-colors" type="button">
+<span class="material-symbols-outlined text-[14px]">refresh</span>
+<span>Segarkan</span>
+</button>
+</div>
+</div>
+<!-- Responsive Engineering Telemetry Table -->
+<div class="rounded-xl bg-surface-container-lowest shadow-sm overflow-hidden">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm uppercase tracking-wider">
+<th class="py-space-md px-space-lg font-semibold">Nama Proses / Berkas</th>
+<th class="py-space-md px-space-md font-semibold">Jenis Alat</th>
+<th class="py-space-md px-space-md font-semibold">Wilayah / DAS</th>
+<th class="py-space-md px-space-md font-semibold">Waktu Eksekusi</th>
+<th class="py-space-md px-space-md font-semibold">Status</th>
+<th class="py-space-md px-space-lg text-right font-semibold">Aksi</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-surface-container-low font-body-sm text-body-sm text-on-surface">
+<!-- Row 1 -->
+<tr class="hover:bg-surface-container-low/50 transition-colors">
+<td class="py-space-md px-space-lg">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-[20px] text-tertiary">description</span>
+<div class="flex flex-col">
+<span class="font-code-md text-code-md font-semibold text-primary">SPI_DAS_Cimanuk_2010_2023.xlsx</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Format: Microsoft Excel OpenXML • 4.8 MB</span>
+</div>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<span class="inline-flex items-center gap-1 px-space-sm py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-code-sm text-code-sm font-semibold">
+                  SPI / SSI
+                </span>
+</td>
+<td class="py-space-md px-space-md font-medium text-on-surface">DAS Cimanuk (32 Pos)</td>
+<td class="py-space-md px-space-md text-on-surface-variant font-code-sm text-code-sm">Hari ini, 10:45</td>
+<td class="py-space-md px-space-md">
+<span class="inline-flex items-center gap-1.5 px-space-sm py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-code-sm text-code-sm font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary-container animate-pulse"></span>
+                  Selesai (4.2 detik)
+                </span>
+</td>
+<td class="py-space-md px-space-lg text-right">
+<div class="inline-flex items-center gap-space-xs">
+<button class="px-space-sm py-space-xs rounded bg-surface-container hover:bg-surface-container-high text-primary font-label-sm text-label-sm font-medium transition-colors" type="button">
+                    Buka File
+                  </button>
+<button class="p-space-xs rounded hover:bg-surface-container text-on-surface-variant transition-colors" title="Lihat Log Eksekusi" type="button">
+<span class="material-symbols-outlined text-[18px]">terminal</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- Row 2 -->
+<tr class="hover:bg-surface-container-low/50 transition-colors">
+<td class="py-space-md px-space-lg">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-[20px] text-error">picture_as_pdf</span>
+<div class="flex flex-col">
+<span class="font-code-md text-code-md font-semibold text-primary">Audit_Pos_Ketundan_Merapi_10Tahap.pdf</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Format: Dokumen Laporan Resmi • 12.4 MB</span>
+</div>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<span class="inline-flex items-center gap-1 px-space-sm py-0.5 rounded-full bg-surface-container-high text-primary font-code-sm text-code-sm font-semibold">
+                  Curah Hujan
+                </span>
+</td>
+<td class="py-space-md px-space-md font-medium text-on-surface">Sub-DAS Progo</td>
+<td class="py-space-md px-space-md text-on-surface-variant font-code-sm text-code-sm">Hari ini, 09:12</td>
+<td class="py-space-md px-space-md">
+<span class="inline-flex items-center gap-1.5 px-space-sm py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-code-sm text-code-sm font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary-container animate-pulse"></span>
+                  Selesai (8.6 detik)
+                </span>
+</td>
+<td class="py-space-md px-space-lg text-right">
+<div class="inline-flex items-center gap-space-xs">
+<button class="px-space-sm py-space-xs rounded bg-surface-container hover:bg-surface-container-high text-primary font-label-sm text-label-sm font-medium transition-colors" type="button">
+                    Buka File
+                  </button>
+<button class="p-space-xs rounded hover:bg-surface-container text-on-surface-variant transition-colors" title="Lihat Log Eksekusi" type="button">
+<span class="material-symbols-outlined text-[18px]">terminal</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- Row 3 -->
+<tr class="hover:bg-surface-container-low/50 transition-colors">
+<td class="py-space-md px-space-lg">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-[20px] text-tertiary">description</span>
+<div class="flex flex-col">
+<span class="font-code-md text-code-md font-semibold text-primary">Olah_Gabung_Pos_Citarum_Hulu.xlsx</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Format: Homogenized Time-Series • 6.1 MB</span>
+</div>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<span class="inline-flex items-center gap-1 px-space-sm py-0.5 rounded-full bg-surface-container-high text-primary font-code-sm text-code-sm font-semibold">
+                  Curah Hujan
+                </span>
+</td>
+<td class="py-space-md px-space-md font-medium text-on-surface">DAS Citarum</td>
+<td class="py-space-md px-space-md text-on-surface-variant font-code-sm text-code-sm">Kemarin, 16:30</td>
+<td class="py-space-md px-space-md">
+<span class="inline-flex items-center gap-1.5 px-space-sm py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-code-sm text-code-sm font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary-container"></span>
+                  Selesai (2.1 detik)
+                </span>
+</td>
+<td class="py-space-md px-space-lg text-right">
+<div class="inline-flex items-center gap-space-xs">
+<button class="px-space-sm py-space-xs rounded bg-surface-container hover:bg-surface-container-high text-primary font-label-sm text-label-sm font-medium transition-colors" type="button">
+                    Buka File
+                  </button>
+</div>
+</td>
+</tr>
+<!-- Row 4 -->
+<tr class="hover:bg-surface-container-low/50 transition-colors">
+<td class="py-space-md px-space-lg">
+<div class="flex items-center gap-space-sm">
+<span class="material-symbols-outlined text-[20px] text-error">error</span>
+<div class="flex flex-col">
+<span class="font-code-md text-code-md font-semibold text-primary">SSI_Bendungan_Gajah_Mungkur.xlsx</span>
+<span class="font-label-sm text-label-sm text-error">Parsing Error: Baris 429 format tanggal tidak konsisten</span>
+</div>
+</div>
+</td>
+<td class="py-space-md px-space-md">
+<span class="inline-flex items-center gap-1 px-space-sm py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed font-code-sm text-code-sm font-semibold">
+                  SPI / SSI
+                </span>
+</td>
+<td class="py-space-md px-space-md font-medium text-on-surface">DAS Bengawan Solo</td>
+<td class="py-space-md px-space-md text-on-surface-variant font-code-sm text-code-sm">Kemarin, 14:15</td>
+<td class="py-space-md px-space-md">
+<span class="inline-flex items-center gap-1.5 px-space-sm py-0.5 rounded-full bg-error-container text-on-error-container font-code-sm text-code-sm font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-error"></span>
+                  Gagal - Cek Kolom Tanggal
+                </span>
+</td>
+<td class="py-space-md px-space-lg text-right">
+<div class="inline-flex items-center gap-space-xs">
+<button class="px-space-sm py-space-xs rounded bg-error-container hover:bg-error/20 text-on-error-container font-label-sm text-label-sm font-semibold transition-colors" type="button">
+                    Detail Kesalahan
+                  </button>
+<button class="px-space-sm py-space-xs rounded bg-surface-container hover:bg-surface-container-high text-primary font-label-sm text-label-sm font-medium transition-colors" type="button">
+                    Coba Lagi
+                  </button>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Table Bottom Metadata -->
+<div class="flex items-center justify-between px-space-lg py-space-sm bg-surface-container-low/40">
+<span class="font-body-sm text-body-sm text-on-surface-variant">Menampilkan 4 riwayat komputasi terkini dari total 48 entri log</span>
+<button class="font-label-sm text-label-sm text-secondary hover:underline flex items-center gap-1" type="button">
+          Lihat Riwayat Lengkap & Cadangan
+          <span class="material-symbols-outlined text-[14px]">chevron_right</span>
+</button>
+</div>
+</div>
+</section>
+</div>
+<script>
+  (function() {
+    // Quick Interactive Filter Styling Demonstration
+    const filterAll = document.getElementById('filter-all');
+    const filterSpi = document.getElementById('filter-spi');
+    const filterRain = document.getElementById('filter-rain');
+    const buttons = [filterAll, filterSpi, filterRain];
+
+    buttons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        buttons.forEach(b => {
+          b.className = 'px-space-md py-space-xs rounded-md text-on-surface-variant hover:text-on-surface font-label-sm text-label-sm transition-all';
+        });
+        btn.className = 'px-space-md py-space-xs rounded-md bg-surface-container-lowest text-primary font-label-sm text-label-sm font-semibold shadow-sm transition-all';
+      });
+    });
+  })();
+</script></div></main></div></body></html>

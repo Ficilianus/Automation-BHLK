@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+
+<html lang="id"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_dashboard" name="shell-type"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{colors:{"on-secondary-fixed":"#00174b","on-background":"#131b2e","outline":"#757682","surface-container-low":"#f2f3ff","on-secondary-container":"#fefcff","background":"#faf8ff","tertiary":"#735c00","secondary-fixed":"#dbe1ff","on-error-container":"#93000a","surface-container-high":"#e2e7ff","secondary-fixed-dim":"#b4c5ff","surface-variant":"#dae2fd","secondary":"#0051d5","on-primary":"#ffffff","on-secondary-fixed-variant":"#003ea8","outline-variant":"#c5c5d3","surface-dim":"#d2d9f4","error":"#ba1a1a","on-primary-fixed-variant":"#264191","inverse-on-surface":"#eef0ff","on-tertiary":"#ffffff","on-primary-container":"#90a8ff","surface-container":"#eaedff","surface-container-lowest":"#ffffff","tertiary-container":"#cea700","on-tertiary-container":"#4e3e00","primary-fixed-dim":"#b6c4ff","on-tertiary-fixed-variant":"#574500","on-surface":"#131b2e","primary-fixed":"#dce1ff","on-secondary":"#ffffff","surface":"#faf8ff","primary-container":"#1e3a8a","primary":"#00236f","surface-tint":"#4059aa","on-tertiary-fixed":"#231b00","on-error":"#ffffff","surface-bright":"#faf8ff","inverse-primary":"#b6c4ff","error-container":"#ffdad6","secondary-container":"#316bf3","inverse-surface":"#283044","surface-container-highest":"#dae2fd","on-surface-variant":"#444651","tertiary-fixed":"#ffe083","on-primary-fixed":"#00164e","tertiary-fixed-dim":"#eec200"},borderRadius:{DEFAULT:"0.25rem",lg:"0.5rem",xl:"0.75rem",full:"9999px"},spacing:{"margin-compact":"1.25rem","space-md":"1rem","space-lg":"1.5rem","gutter-dense":"1rem","space-xl":"2rem","margin":"2rem","space-sm":"0.5rem","gutter":"1.5rem","space-xs":"0.25rem"},fontFamily:{"body-sm":["Inter"],"body-lg":["Inter"],"headline-lg":["Inter"],"label-sm":["Inter"],"code-md":["JetBrains Mono"],"body-md":["Inter"],"code-sm":["JetBrains Mono"],"headline-md":["Inter"],"headline-xl":["Inter"],"label-md":["Inter"]},fontSize:{"body-sm":["12px",{lineHeight:"16px",fontWeight:"400"}],"body-lg":["16px",{lineHeight:"24px",fontWeight:"400"}],"headline-lg":["24px",{lineHeight:"32px",letterSpacing:"-0.015em",fontWeight:"600"}],"label-sm":["11px",{lineHeight:"14px",letterSpacing:"0.03em",fontWeight:"600"}],"code-md":["13px",{lineHeight:"20px",fontWeight:"400"}],"body-md":["14px",{lineHeight:"20px",fontWeight:"400"}],"code-sm":["11px",{lineHeight:"16px",fontWeight:"500"}],"headline-md":["18px",{lineHeight:"26px",letterSpacing:"-0.01em",fontWeight:"600"}],"headline-xl":["30px",{lineHeight:"38px",letterSpacing:"-0.02em",fontWeight:"700"}],"label-md":["13px",{lineHeight:"18px",fontWeight:"500"}]}}}}</script></head><body class="bg-surface font-body-md text-on-surface antialiased"><aside class="fixed left-0 top-0 h-screen w-[260px] bg-primary-container text-on-primary z-50 flex flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)]"><div class="flex flex-col"><div class="p-space-lg flex flex-col gap-space-xs"><div class="flex items-center gap-space-sm"><img alt="Hidro Toolkit Logo" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/ALJJyrAYr3Jw_O4waolqHa0l5c6jEplBF-VgJMgPGMACgVVo5Tx2nmxl_Z5EsZMv6XSYtstMwQ0lKF6rxnclvWHDpXze3PJCtVNvbkfurRByS4Fz9A6cBO206ExQdq-Y4cYj_PA8VK_b6FNkJ-5R_4OU2SYMe0y4PYbmJ6c5JLV1i09ooBQCy5wjwGZHVqL79Wz_P3ZO23dtw9LB7EsPn6dtnYX3S8u4W6vevA2arXZvxhdYOA"/><div class="flex flex-col"><div class="flex items-center gap-space-xs"><span class="font-headline-md text-headline-md text-on-primary leading-none">Hidro Toolkit</span></div><span class="font-label-sm text-label-sm text-primary-fixed-dim leading-none mt-1">v2.4 Local Build</span></div></div><div class="mt-space-xs"><span class="font-body-sm text-body-sm text-primary-fixed opacity-80">Mesin Hidrologi Otomatis</span></div></div><nav class="flex flex-col gap-space-xs px-space-sm mt-space-md" data-active-classes="bg-secondary-container text-on-secondary-container font-semibold border-l-4 border-tertiary-fixed"><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-primary-fixed-dim hover:bg-primary hover:text-on-primary transition-colors" data-path="beranda" href="#"><span class="material-symbols-outlined text-[20px]">home</span><span class="font-body-md text-body-md">Beranda</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-primary-fixed-dim hover:bg-primary hover:text-on-primary transition-colors" data-path="analisis-spi-ssi" href="#"><span class="material-symbols-outlined text-[20px]">ssid_chart</span><span class="font-body-md text-body-md">Analisis SPI / SSI</span></a><a aria-current="page" class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg transition-colors bg-secondary-container text-on-secondary-container font-semibold border-l-4 border-tertiary-fixed" data-path="analisis-data-curah-hujan" href="#"><span class="material-symbols-outlined text-[20px]">rainy</span><span class="font-body-md text-body-md">Analisis Data Curah Hujan</span></a><a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-primary-fixed-dim hover:bg-primary hover:text-on-primary transition-colors" data-path="riwayat-hasil" href="#"><span class="material-symbols-outlined text-[20px]">inventory_2</span><span class="font-body-md text-body-md">Riwayat & Hasil</span></a></nav></div><div class="p-space-md m-space-sm rounded-lg bg-primary/40 flex flex-col gap-space-xs text-primary-fixed"><div class="flex items-center gap-space-xs"><span class="material-symbols-outlined text-[16px] text-tertiary-fixed">storage</span><span class="font-label-sm text-label-sm">Penyimpanan SOS: 4.8 GB bebas</span></div><div class="flex items-center gap-space-xs"><span class="material-symbols-outlined text-[16px] text-primary-fixed-dim">terminal</span><span class="font-code-sm text-code-sm text-primary-fixed-dim">localhost:8080</span></div></div></aside><div class="pl-[260px]"><header class="fixed top-0 left-[260px] right-0 h-16 bg-surface-container-lowest shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-40 flex items-center justify-between px-space-xl"><div class="flex items-center gap-space-md"><img alt="Hidro Toolkit Logo" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/ALJJyrAYr3Jw_O4waolqHa0l5c6jEplBF-VgJMgPGMACgVVo5Tx2nmxl_Z5EsZMv6XSYtstMwQ0lKF6rxnclvWHDpXze3PJCtVNvbkfurRByS4Fz9A6cBO206ExQdq-Y4cYj_PA8VK_b6FNkJ-5R_4OU2SYMe0y4PYbmJ6c5JLV1i09ooBQCy5wjwGZHVqL79Wz_P3ZO23dtw9LB7EsPn6dtnYX3S8u4W6vevA2arXZvxhdYOA"/><div class="flex items-center gap-space-xs font-label-md text-label-md text-on-surface-variant"><span class="text-primary font-semibold">Hidro Toolkit</span><span>/</span><span class="text-on-surface font-semibold">Workspace</span></div></div><div class="flex items-center gap-space-md"><div class="flex items-center gap-space-xs bg-surface-container-low px-space-md py-space-xs rounded-full border border-secondary-fixed"><span class="w-2 h-2 rounded-full bg-tertiary-container animate-pulse"></span><span class="font-label-sm text-label-sm text-on-surface">Server lokal: aktif</span></div><div class="flex items-center gap-space-xs bg-surface-container px-space-sm py-space-xs rounded-lg text-on-surface-variant"><span class="material-symbols-outlined text-[16px]">code</span><span class="font-code-sm text-code-sm">Python 3.11 (SciPy/Pandas)</span></div><button class="flex items-center gap-space-xs bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-label-md px-space-md py-space-xs rounded-lg transition-colors" type="button"><span class="material-symbols-outlined text-[18px]">folder_open</span><span>Buka Folder Kerja</span></button><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></header><main class="relative pt-16 bg-surface"><div class="w-full p-space-xl min-h-[calc(100vh-4rem)]"><div class="flex flex-col w-full">
+<!-- Page Header & Segmented Tabs -->
+<div class="flex flex-col gap-space-md mb-space-lg">
+<div class="flex flex-wrap items-end justify-between gap-space-md">
+<div>
+<div class="flex items-center gap-space-xs font-label-sm text-label-sm text-secondary uppercase tracking-wider mb-1">
+<span class="material-symbols-outlined text-[15px]">verified</span>
+<span>Sistem Verifikasi & Kontrol Kualitas Pos Hujan Hidrologi</span>
+</div>
+<h1 class="font-headline-xl text-headline-xl text-primary font-bold tracking-tight">Analisis Data Curah Hujan</h1>
+<p class="font-body-md text-body-md text-on-surface-variant mt-1">Audit Kualitas 10 Tahap & Rekonsiliasi Deret Waktu Presipitasi Otomatis</p>
+</div>
+<div class="flex items-center gap-space-sm bg-surface-container-high px-space-md py-space-xs rounded-xl">
+<span class="material-symbols-outlined text-[18px] text-primary">speed</span>
+<span class="font-code-sm text-code-sm text-on-surface">Thread CPU: <strong class="text-secondary font-bold">4 Core</strong> | RAM: <strong class="text-primary font-bold">1.2 GB</strong></span>
+</div>
+</div>
+<!-- Segmented Control Tabs -->
+<div class="bg-surface-container-low p-1.5 rounded-xl inline-flex flex-wrap gap-1 shadow-sm max-w-fit">
+<button class="px-space-md py-2 rounded-lg font-body-md text-body-md text-on-surface-variant hover:text-primary transition-all flex items-center gap-space-xs" type="button">
+<span class="material-symbols-outlined text-[18px]">merge</span>
+<span>Olah & Gabung Data</span>
+</button>
+<button class="px-space-md py-2 rounded-lg font-body-md text-body-md text-on-surface-variant hover:text-primary transition-all flex items-center gap-space-xs" type="button">
+<span class="material-symbols-outlined text-[18px]">flaky</span>
+<span>Cek Data Kosong</span>
+</button>
+<button class="px-space-md py-2 rounded-lg font-body-md text-body-md bg-surface-container-lowest font-semibold text-primary shadow-sm flex items-center gap-space-xs" type="button">
+<span class="material-symbols-outlined text-[18px] text-tertiary">analytics</span>
+<span>Analisis Kualitas Lengkap (10 Tahap)</span>
+<span class="w-2 h-2 rounded-full bg-tertiary-container animate-pulse ml-1"></span>
+</button>
+<button class="px-space-md py-2 rounded-lg font-body-md text-body-md text-on-surface-variant hover:text-primary transition-all flex items-center gap-space-xs" type="button">
+<span class="material-symbols-outlined text-[18px]">play_circle</span>
+<span>Jalankan Seluruh Alur</span>
+</button>
+</div>
+</div>
+<!-- Workspace 2-Column: Configuration Panel & Live Process -->
+<div class="grid grid-cols-12 gap-space-lg items-start">
+<!-- LEFT PANEL: Konfigurasi Parameter Audit -->
+<div class="col-span-12 xl:col-span-4 flex flex-col gap-space-md">
+<div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm">
+<div class="flex items-center justify-between pb-space-sm mb-space-md">
+<div class="flex items-center gap-space-xs text-primary">
+<span class="material-symbols-outlined text-[20px]">tune</span>
+<span class="font-headline-md text-headline-md font-semibold">Parameter Audit</span>
+</div>
+<span class="font-label-sm text-label-sm bg-surface-container text-secondary px-space-xs py-0.5 rounded">Terkunci saat proses</span>
+</div>
+<form class="flex flex-col gap-space-md" onsubmit="event.preventDefault();">
+<!-- Folder Data -->
+<div class="flex flex-col gap-1">
+<label class="font-label-md text-label-md text-on-surface font-semibold flex items-center gap-1">
+<span>Folder Data Mentah</span>
+<span class="text-error">*</span>
+</label>
+<div class="flex items-center bg-surface-container-low px-space-sm py-2 rounded-lg text-on-surface">
+<span class="material-symbols-outlined text-[18px] text-outline mr-2">folder</span>
+<span class="font-code-sm text-code-sm truncate flex-1 text-on-surface">C:/hidro-toolkit/dataset/curah_hujan_mentah</span>
+<button class="text-secondary hover:text-primary font-label-sm text-label-sm ml-2" type="button">Ubah</button>
+</div>
+</div>
+<!-- Nama DAS & Instansi -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-space-sm">
+<div class="flex flex-col gap-1">
+<label class="font-label-md text-label-md text-on-surface font-semibold">Nama DAS / Wilayah</label>
+<input class="bg-surface-container-low px-space-sm py-2 rounded-lg font-body-md text-body-md text-on-surface" type="text" value="DAS Cisanggarung - Cirebon"/>
+</div>
+<div class="flex flex-col gap-1">
+<label class="font-label-md text-label-md text-on-surface font-semibold">Instansi Pengelola</label>
+<input class="bg-surface-container-low px-space-sm py-2 rounded-lg font-body-md text-body-md text-on-surface" type="text" value="BBWS Cimanuk Cisanggarung"/>
+</div>
+</div>
+<!-- Pos Utama -->
+<div class="flex flex-col gap-1">
+<label class="font-label-md text-label-md text-on-surface font-semibold flex items-center justify-between">
+<span>Pos Pengamatan Utama</span>
+<span class="font-label-sm text-label-sm text-secondary">Target Audit</span>
+</label>
+<div class="relative">
+<select class="w-full bg-surface-container-low px-space-sm py-2 pr-8 rounded-lg font-body-md text-body-md text-on-surface appearance-none">
+<option selected="">Pos Hujan Sindanglaut (Kodya Cirebon)</option>
+<option>Pos Hujan Cilimus (Kuningan)</option>
+<option>Pos Hujan Pasawahan</option>
+<option>Pos Hujan Ciledug</option>
+</select>
+<span class="material-symbols-outlined text-[18px] text-outline absolute right-2.5 top-2.5 pointer-events-none">arrow_drop_down</span>
+</div>
+</div>
+<!-- Pos Pembanding -->
+<div class="flex flex-col gap-1">
+<label class="font-label-md text-label-md text-on-surface font-semibold flex items-center justify-between">
+<span>Pos Pembanding (Min. 2)</span>
+<span class="font-label-sm text-label-sm text-secondary font-mono">3 Terpilih</span>
+</label>
+<div class="flex flex-wrap gap-1.5 p-space-xs bg-surface-container-low rounded-lg">
+<span class="inline-flex items-center gap-1 bg-surface-container-lowest px-2 py-1 rounded font-code-sm text-code-sm text-primary shadow-xs">
+<span>Pos Cilimus</span>
+<span class="material-symbols-outlined text-[14px] text-outline hover:text-error cursor-pointer">close</span>
+</span>
+<span class="inline-flex items-center gap-1 bg-surface-container-lowest px-2 py-1 rounded font-code-sm text-code-sm text-primary shadow-xs">
+<span>Pos Pasawahan</span>
+<span class="material-symbols-outlined text-[14px] text-outline hover:text-error cursor-pointer">close</span>
+</span>
+<span class="inline-flex items-center gap-1 bg-surface-container-lowest px-2 py-1 rounded font-code-sm text-code-sm text-primary shadow-xs">
+<span>Pos Ciledug</span>
+<span class="material-symbols-outlined text-[14px] text-outline hover:text-error cursor-pointer">close</span>
+</span>
+<button class="inline-flex items-center gap-1 px-2 py-1 text-secondary font-label-sm text-label-sm hover:underline" type="button">
+<span class="material-symbols-outlined text-[14px]">add</span> Tambah Pos
+              </button>
+</div>
+</div>
+<!-- Mode Periode -->
+<div class="flex flex-col gap-1">
+<label class="font-label-md text-label-md text-on-surface font-semibold">Mode Periode Data</label>
+<div class="grid grid-cols-1 gap-1.5">
+<label class="flex items-center gap-space-sm p-space-xs rounded-lg bg-surface-container-low cursor-pointer">
+<input checked="" class="text-secondary focus:ring-0" name="mode_periode" type="radio"/>
+<div class="flex flex-col">
+<span class="font-body-md text-body-md font-semibold text-primary">10 Tahun Terbaik (2014 - 2023)</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant">Optimal untuk analisis frekuensi & kurva massa ganda</span>
+</div>
+</label>
+<label class="flex items-center gap-space-sm p-space-xs rounded-lg hover:bg-surface-container-low transition-colors cursor-pointer">
+<input class="text-secondary focus:ring-0" name="mode_periode" type="radio"/>
+<span class="font-body-md text-body-md text-on-surface">Semua Tahun Tersedia (1998 - 2023)</span>
+</label>
+<label class="flex items-center gap-space-sm p-space-xs rounded-lg hover:bg-surface-container-low transition-colors cursor-pointer">
+<input class="text-secondary focus:ring-0" name="mode_periode" type="radio"/>
+<span class="font-body-md text-body-md text-on-surface">Rentang Tanggal Kustom...</span>
+</label>
+</div>
+</div>
+</form>
+</div>
+<!-- Quick Metrics Overview -->
+<div class="grid grid-cols-2 gap-space-sm">
+<div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col gap-1">
+<span class="font-label-sm text-label-sm text-outline uppercase tracking-wider">Total Entri Hujan</span>
+<span class="font-code-md text-code-md font-bold text-primary">14,608 Hari</span>
+<span class="font-label-sm text-label-sm text-secondary">4 Stasiun Pengamatan</span>
+</div>
+<div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col gap-1">
+<span class="font-label-sm text-label-sm text-outline uppercase tracking-wider">Missing Value Rata-rata</span>
+<span class="font-code-md text-code-md font-bold text-tertiary">3.56 %</span>
+<span class="font-label-sm text-label-sm text-outline">Batas Toleransi: 10%</span>
+</div>
+</div>
+</div>
+<!-- RIGHT PANEL: LIVE PROCESS VIEW (Utama & Sangat Menonjol) -->
+<div class="col-span-12 xl:col-span-8 flex flex-col gap-space-lg">
+<!-- Primary Card: Live Status & Timeline -->
+<div class="bg-surface-container-lowest rounded-2xl shadow-lg p-space-xl flex flex-col gap-space-lg relative overflow-hidden">
+<!-- Subtle Top Glow bar for active simulation -->
+<div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-secondary via-tertiary-container to-secondary"></div>
+<!-- Header Status Panel -->
+<div class="flex flex-wrap items-center justify-between gap-space-md">
+<div class="flex flex-col gap-1">
+<div class="inline-flex items-center gap-space-xs px-3 py-1 rounded-full bg-surface-container-high max-w-fit">
+<span class="w-2.5 h-2.5 rounded-full bg-tertiary-container animate-ping"></span>
+<span class="font-label-sm text-label-sm font-bold uppercase tracking-wide text-primary">
+                SEDANG BERJALAN: Tahap 6 dari 10 (Analisis Homogenitas Ganda)
+              </span>
+</div>
+<div class="flex items-center gap-space-md mt-1">
+<div class="flex items-baseline gap-1">
+<span class="font-headline-xl text-headline-xl font-black text-secondary leading-none">65</span>
+<span class="font-headline-md text-headline-md font-bold text-secondary">%</span>
+</div>
+<div class="flex flex-col text-on-surface-variant font-code-sm text-code-sm">
+<span>Waktu Berjalan: <strong class="text-primary font-semibold">00:01:24</strong></span>
+<span>Perkiraan Sisa: <strong class="text-secondary font-semibold">00:00:45</strong></span>
+</div>
+</div>
+</div>
+<!-- Controls Button Group -->
+<div class="flex items-center gap-space-sm">
+<button class="flex items-center gap-1.5 px-space-md py-2 rounded-lg bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-label-md transition-colors" id="toggle-console-btn" type="button">
+<span class="material-symbols-outlined text-[18px]">terminal</span>
+<span id="toggle-console-text">Sembunyikan Log</span>
+</button>
+<button class="flex items-center gap-1.5 px-space-md py-2 rounded-lg bg-error-container/40 hover:bg-error-container text-error font-label-md text-label-md transition-colors" type="button">
+<span class="material-symbols-outlined text-[18px]">cancel</span>
+<span>Batalkan Proses</span>
+</button>
+</div>
+</div>
+<!-- Overall Progress Bar with Striped Leading Edge -->
+<div class="flex flex-col gap-1.5">
+<div class="w-full h-4 bg-surface-container-low rounded-full overflow-hidden relative shadow-inner p-0.5">
+<div class="h-full bg-secondary rounded-full transition-all duration-500 relative flex items-center justify-end" style="width: 65%;">
+<!-- Striped Accent on leading edge -->
+<div class="w-6 h-full bg-tertiary-fixed-dim opacity-90 rounded-r-full animate-pulse"></div>
+</div>
+</div>
+<div class="flex justify-between font-label-sm text-label-sm text-on-surface-variant px-1">
+<span>Inisialisasi & Sanitasi Basis Data</span>
+<span class="font-code-sm text-code-sm text-secondary font-semibold">Tahap 6/10: Double Mass Curve</span>
+<span>Kompilasi Neraca & Laporan</span>
+</div>
+</div>
+<!-- Vertical/Grid Step Timeline (10 Tahap Audit Kualitas SDA) -->
+<div class="flex flex-col gap-space-sm pt-space-xs">
+<div class="flex items-center justify-between">
+<span class="font-headline-md text-headline-md text-primary font-semibold">Progres 10 Tahap Audit Kualitas Standar BMKG / PU</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-code-sm">Status: 6 Selesai | 1 Aktif | 4 Menunggu</span>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-space-sm">
+<!-- Tahap 0 -->
+<div class="flex items-center justify-between p-space-sm bg-surface-container-low/60 rounded-xl">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="w-7 h-7 rounded-full bg-secondary-fixed flex items-center justify-center text-primary flex-shrink-0">
+<span class="material-symbols-outlined text-[16px] font-bold">check</span>
+</div>
+<div class="flex flex-col truncate">
+<span class="font-body-md text-body-md font-semibold text-primary truncate">Tahap 0: Load & Clean Data Raw</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-code-sm">Durasi: 3.2s | Parsed 14k baris</span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm bg-secondary-fixed text-primary px-2 py-0.5 rounded font-semibold ml-2">Selesai</span>
+</div>
+<!-- Tahap 1 -->
+<div class="flex items-center justify-between p-space-sm bg-surface-container-low/60 rounded-xl">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="w-7 h-7 rounded-full bg-secondary-fixed flex items-center justify-center text-primary flex-shrink-0">
+<span class="material-symbols-outlined text-[16px] font-bold">check</span>
+</div>
+<div class="flex flex-col truncate">
+<span class="font-body-md text-body-md font-semibold text-primary truncate">Tahap 1: Kelengkapan Deret Waktu</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-code-sm">Durasi: 2.8s | 3,652 hari lengkap</span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm bg-secondary-fixed text-primary px-2 py-0.5 rounded font-semibold ml-2">Selesai</span>
+</div>
+<!-- Tahap 2 -->
+<div class="flex items-center justify-between p-space-sm bg-surface-container-low/60 rounded-xl">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="w-7 h-7 rounded-full bg-secondary-fixed flex items-center justify-center text-primary flex-shrink-0">
+<span class="material-symbols-outlined text-[16px] font-bold">check</span>
+</div>
+<div class="flex flex-col truncate">
+<span class="font-body-md text-body-md font-semibold text-primary truncate">Tahap 2: Validasi Range & Outlier Fisik</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-code-sm">Durasi: 4.1s | 3 nilai ekstrim lolos</span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm bg-secondary-fixed text-primary px-2 py-0.5 rounded font-semibold ml-2">Selesai</span>
+</div>
+<!-- Tahap 3 -->
+<div class="flex items-center justify-between p-space-sm bg-surface-container-low/60 rounded-xl">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="w-7 h-7 rounded-full bg-secondary-fixed flex items-center justify-center text-primary flex-shrink-0">
+<span class="material-symbols-outlined text-[16px] font-bold">check</span>
+</div>
+<div class="flex flex-col truncate">
+<span class="font-body-md text-body-md font-semibold text-primary truncate">Tahap 3: Uji Homogenitas F-Test & T-Test</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-code-sm">Durasi: 5.0s | P-Value: 0.124</span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm bg-secondary-fixed text-primary px-2 py-0.5 rounded font-semibold ml-2">Selesai</span>
+</div>
+<!-- Tahap 4 -->
+<div class="flex items-center justify-between p-space-sm bg-surface-container-low/60 rounded-xl">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="w-7 h-7 rounded-full bg-secondary-fixed flex items-center justify-center text-primary flex-shrink-0">
+<span class="material-symbols-outlined text-[16px] font-bold">check</span>
+</div>
+<div class="flex flex-col truncate">
+<span class="font-body-md text-body-md font-semibold text-primary truncate">Tahap 4: Matriks Korelasi Antar Pos</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-code-sm">Durasi: 3.9s | Koefisien r = 0.892</span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm bg-secondary-fixed text-primary px-2 py-0.5 rounded font-semibold ml-2">Selesai</span>
+</div>
+<!-- Tahap 5 -->
+<div class="flex items-center justify-between p-space-sm bg-surface-container-low/60 rounded-xl">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="w-7 h-7 rounded-full bg-secondary-fixed flex items-center justify-center text-primary flex-shrink-0">
+<span class="material-symbols-outlined text-[16px] font-bold">check</span>
+</div>
+<div class="flex flex-col truncate">
+<span class="font-body-md text-body-md font-semibold text-primary truncate">Tahap 5: Pengisian Data Hilang (Normal Ratio)</span>
+<span class="font-label-sm text-label-sm text-on-surface-variant font-code-sm">Durasi: 6.3s | 131 data terisi</span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm bg-secondary-fixed text-primary px-2 py-0.5 rounded font-semibold ml-2">Selesai</span>
+</div>
+<!-- Tahap 6 (CURRENTLY RUNNING) -->
+<div class="flex items-center justify-between p-space-sm bg-surface-container rounded-xl shadow-xs col-span-1 md:col-span-2">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="w-7 h-7 rounded-full bg-tertiary-fixed flex items-center justify-center text-on-tertiary-fixed flex-shrink-0">
+<span class="material-symbols-outlined text-[18px] animate-spin">autorenew</span>
+</div>
+<div class="flex flex-col truncate">
+<div class="flex items-center gap-space-xs">
+<span class="font-body-md text-body-md font-bold text-primary truncate">Tahap 6: Double Mass Curve (Kurva Massa Ganda)</span>
+<span class="w-2 h-2 rounded-full bg-tertiary animate-ping"></span>
+</div>
+<span class="font-label-sm text-label-sm text-secondary font-code-sm">Fitting regresi kumulatif stasiun basis vs kelompok stasiun rujukan...</span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm bg-tertiary-fixed text-on-tertiary-fixed px-2.5 py-1 rounded-full font-bold ml-2 animate-pulse">BERJALAN</span>
+</div>
+<!-- Tahap 7 -->
+<div class="flex items-center justify-between p-space-sm bg-surface-container-low/30 rounded-xl opacity-75">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="w-7 h-7 rounded-full bg-surface-variant flex items-center justify-center text-outline flex-shrink-0 font-code-sm font-bold">
+                  7
+                </div>
+<div class="flex flex-col truncate">
+<span class="font-body-md text-body-md text-on-surface truncate">Tahap 7: Kurva Durasi & Ekstrem Gumbel/Log-Pearson</span>
+<span class="font-label-sm text-label-sm text-outline font-code-sm">Analisis periode ulang 2, 5, 10, 25, 50 th</span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm bg-surface-variant text-outline px-2 py-0.5 rounded font-medium ml-2">Menunggu</span>
+</div>
+<!-- Tahap 8 -->
+<div class="flex items-center justify-between p-space-sm bg-surface-container-low/30 rounded-xl opacity-75">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="w-7 h-7 rounded-full bg-surface-variant flex items-center justify-center text-outline flex-shrink-0 font-code-sm font-bold">
+                  8
+                </div>
+<div class="flex flex-col truncate">
+<span class="font-body-md text-body-md text-on-surface truncate">Tahap 8: Rekonsiliasi Neraca Hujan Pos Utama</span>
+<span class="font-label-sm text-label-sm text-outline font-code-sm">Sinkronisasi anomali presipitasi bulanan</span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm bg-surface-variant text-outline px-2 py-0.5 rounded font-medium ml-2">Menunggu</span>
+</div>
+<!-- Tahap 9 -->
+<div class="flex items-center justify-between p-space-sm bg-surface-container-low/30 rounded-xl opacity-75">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="w-7 h-7 rounded-full bg-surface-variant flex items-center justify-center text-outline flex-shrink-0 font-code-sm font-bold">
+                  9
+                </div>
+<div class="flex flex-col truncate">
+<span class="font-body-md text-body-md text-on-surface truncate">Tahap 9: Penyusunan Lembar Data Validasi</span>
+<span class="font-label-sm text-label-sm text-outline font-code-sm">Metadata & penandaan flag kualitas (Q0-Q4)</span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm bg-surface-variant text-outline px-2 py-0.5 rounded font-medium ml-2">Menunggu</span>
+</div>
+<!-- Tahap 10 -->
+<div class="flex items-center justify-between p-space-sm bg-surface-container-low/30 rounded-xl opacity-75">
+<div class="flex items-center gap-space-sm min-w-0">
+<div class="w-7 h-7 rounded-full bg-surface-variant flex items-center justify-center text-outline flex-shrink-0 font-code-sm font-bold">
+                  10
+                </div>
+<div class="flex flex-col truncate">
+<span class="font-body-md text-body-md text-on-surface truncate">Tahap 10: Ekspor Final Excel & PDF</span>
+<span class="font-label-sm text-label-sm text-outline font-code-sm">Generasi format SNI & lampiran grafik audit</span>
+</div>
+</div>
+<span class="font-label-sm text-label-sm bg-surface-variant text-outline px-2 py-0.5 rounded font-medium ml-2">Menunggu</span>
+</div>
+</div>
+</div>
+<!-- Live Log Console (Terminal Ilmiah Saintifik) -->
+<div class="flex flex-col gap-space-xs transition-all duration-300" id="console-wrapper">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-xs text-on-surface font-label-md text-label-md">
+<span class="material-symbols-outlined text-[16px] text-secondary">terminal</span>
+<span class="font-semibold">Terminal Log Proses Komputasi (STDOUT / Scientific Engine)</span>
+</div>
+<div class="flex items-center gap-space-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary animate-pulse"></span>
+<span class="font-code-sm text-code-sm text-outline">Buffer: 6/10 tahap aktif</span>
+</div>
+</div>
+<div class="bg-primary text-surface-variant font-code-sm text-code-sm p-space-md rounded-xl h-44 overflow-y-auto shadow-inner flex flex-col gap-1 border-0">
+<div class="text-surface-variant/80"><span class="text-secondary-fixed-dim">[11:03:02]</span> <span class="text-primary-fixed-dim">[INFO]</span> Membaca dataset 4 pos pengamatan hidrologi dari C:/hidro-toolkit/dataset/curah_hujan_mentah...</div>
+<div class="text-surface-variant/80"><span class="text-secondary-fixed-dim">[11:03:05]</span> <span class="text-tertiary-fixed">[SUCCESS]</span> Tahap 0 & 1 selesai: 3,652 hari data terindeks. Pos Sindanglaut kelengkapan 96.4%.</div>
+<div class="text-surface-variant/80"><span class="text-secondary-fixed-dim">[11:03:09]</span> <span class="text-primary-fixed-dim">[INFO]</span> Tahap 2: 3 nilai ekstrim >200mm terdeteksi pada 14 Feb 2018 (dikonfirmasi valid).</div>
+<div class="text-surface-variant/80"><span class="text-secondary-fixed-dim">[11:03:14]</span> <span class="text-primary-fixed-dim">[INFO]</span> Tahap 3: Uji F-test homogenitas varians lolos derajat kepercayaan 95% (p-val: 0.124).</div>
+<div class="text-surface-variant/80"><span class="text-secondary-fixed-dim">[11:03:20]</span> <span class="text-primary-fixed-dim">[INFO]</span> Tahap 4 & 5: Korelasi Pos Sindanglaut vs Cilimus r = 0.892, 131 data kosong terisi.</div>
+<div class="text-tertiary-fixed font-semibold flex items-center flex-wrap">
+<span class="text-secondary-fixed-dim mr-1">[11:03:26]</span>
+<span class="text-tertiary-fixed mr-1">[RUNNING]</span>
+<span>>> Tahap 6/10: Melakukan fitting regresi Double Mass Curve pada segmen tahun 2014-2023...</span>
+<span class="inline-block w-2 h-4 bg-tertiary-fixed ml-1 animate-pulse"></span>
+</div>
+</div>
+</div>
+</div>
+<!-- State Cards Pratinjau: Completion Success & Error Handling -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-space-md">
+<!-- Kolom 1: Completion State Success Card -->
+<div class="bg-surface-container-lowest p-space-md rounded-xl shadow-sm flex flex-col justify-between gap-space-md">
+<div class="flex items-start gap-space-sm">
+<div class="w-10 h-10 rounded-full bg-secondary-fixed flex items-center justify-center text-primary flex-shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[24px]">task_alt</span>
+</div>
+<div class="flex flex-col">
+<div class="flex items-center gap-space-xs">
+<span class="font-headline-md text-headline-md text-primary font-bold">Audit Kualitas Selesai!</span>
+<span class="font-label-sm text-label-sm bg-surface-container text-secondary px-2 py-0.5 rounded font-semibold">Siap</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">
+                Berkas: <strong class="text-on-surface font-code-sm">Laporan_Audit_Cisanggarung_2024.pdf</strong> (4.2 MB) | Durasi: 1m 48s. Semua parameter memenuhi standar audit SDA.
+              </p>
+</div>
+</div>
+<div class="flex flex-wrap items-center gap-space-xs pt-space-xs">
+<button class="flex items-center gap-1 bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-label-md px-space-sm py-1.5 rounded-lg transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">folder_open</span>
+<span>Buka Folder Hasil</span>
+</button>
+<button class="flex items-center gap-1 bg-secondary hover:bg-primary text-on-secondary font-label-md text-label-md px-space-md py-1.5 rounded-lg transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">download</span>
+<span>Unduh File (.pdf)</span>
+</button>
+<button class="flex items-center gap-1 bg-tertiary-fixed hover:bg-tertiary-fixed-dim text-on-tertiary-fixed font-label-md text-label-md px-space-sm py-1.5 rounded-lg transition-colors ml-auto" type="button">
+<span class="material-symbols-outlined text-[16px]">replay</span>
+<span>Jalankan Lagi</span>
+</button>
+</div>
+</div>
+<!-- Kolom 2: Error Handling State Card -->
+<div class="bg-error-container/20 p-space-md rounded-xl shadow-sm flex flex-col justify-between gap-space-md">
+<div class="flex items-start gap-space-sm">
+<div class="w-10 h-10 rounded-full bg-error-container flex items-center justify-center text-error flex-shrink-0 mt-0.5">
+<span class="material-symbols-outlined text-[24px]">error</span>
+</div>
+<div class="flex flex-col">
+<div class="flex items-center gap-space-xs">
+<span class="font-headline-md text-headline-md text-error font-bold">Gagal Menyimpan: File Terkunci</span>
+<span class="font-label-sm text-label-sm bg-error-container text-on-error-container px-2 py-0.5 rounded font-semibold">I/O Lock</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">
+                Silakan tutup berkas <code class="font-code-sm bg-surface-container-lowest px-1 py-0.5 rounded text-error">Hasil_Audit_Hujan.xlsx</code> di aplikasi Microsoft Excel Anda sebelum melanjutkan penulisan berkas.
+              </p>
+</div>
+</div>
+<div class="flex flex-wrap items-center gap-space-xs pt-space-xs">
+<button class="flex items-center gap-1 bg-error hover:bg-error/90 text-on-error font-label-md text-label-md px-space-md py-1.5 rounded-lg transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">sync</span>
+<span>Coba Tulis Ulang</span>
+</button>
+<button class="flex items-center gap-1 bg-surface-container-lowest hover:bg-surface-container text-primary font-label-md text-label-md px-space-sm py-1.5 rounded-lg transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">edit_note</span>
+<span>Ganti Nama File</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+<script>
+    (function() {
+      const toggleBtn = document.getElementById('toggle-console-btn');
+      const toggleText = document.getElementById('toggle-console-text');
+      const consoleWrapper = document.getElementById('console-wrapper');
+      
+      if (toggleBtn && consoleWrapper && toggleText) {
+        toggleBtn.addEventListener('click', function() {
+          const isHidden = consoleWrapper.classList.toggle('hidden');
+          toggleText.textContent = isHidden ? 'Tampilkan Log Console' : 'Sembunyikan Log';
+        });
+      }
+    })();
+  </script>
+</div></div></main></div></body></html>

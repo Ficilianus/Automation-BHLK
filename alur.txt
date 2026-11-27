@@ -1,0 +1,117 @@
+========================================================================
+ALUR PROGRAM, RUMUS, DAN FITUR
+Otomasi Analisis Kekeringan Hidrologi (SPI / SSI)
+========================================================================
+
+1. ALUR PROGRAM SECARA SINGKAT
+------------------------------------------------------------------------
+1) Pencarian Template Otomatis
+   Program mencari file template .xlsx secara otomatis di folder
+   "templete/" lalu "template/" (tanpa hardcode nama file).
+
+2) Input Pilihan User (CLI Interaktif)
+   - Memindai folder "dataset/" untuk file .xlsx / .csv lalu user
+     memilih nomor file dataset.
+   - User memilih metode perhitungan:
+     [1] Metode 1 (Template - Method of Moments)
+     [2] Metode 2 (Mentor - Estimasi Thom/MLE pada nilai > 0)
+   - User memasukkan nama file hasil (tanpa .xlsx; otomatis dicek
+     karakter ilegal & konfirmasi timpa jika file sudah ada).
+   - User memilih apakah ingin menyertakan sheet data pendukung
+     ([y/N]): hanya sheet SPI (default) atau + Kelas, Data bulanan,
+     dan jawa.
+
+3) Pembacaan & Validasi Data Harian (reader.py)
+   - Membaca sheet data harian (format 5 baris header + tanggal di
+     kolom A mulai baris 6, atau CSV tabel sederhana).
+   - Mendeteksi hari hilang pada deret tanggal dan memberi peringatan.
+   - Memeriksa kelengkapan setiap bulan: bulan dengan jumlah hari data
+     unik < jumlah hari kalender bulan tersebut otomatis dikeluarkan
+     (kecuali jika flag --include-incomplete diaktifkan).
+
+4) Agregasi & Perhitungan Indeks SPI/SSI (metode.py)
+   - Menghitung rata-rata debit harian per bulan lengkap.
+   - Mengelompokkan data secara terpisah per bulan kalender (Jan-Des)
+     untuk setiap DAS, lalu menghitung parameter Gamma dan nilai SPI/SSI.
+
+5) Penulisan Workbook Output (builder.py)
+   - Menulis hasil ke folder "data SOS/" menggunakan XlsxWriter.
+   - Default menghasilkan 1 sheet gabungan "SPI" (Year, Month, dan satu
+     kolom per DAS) dengan nilai angka presisi penuh (format "0.000"),
+     freeze panes di C2, serta sel kosong dibiarkan blank.
+   - Jika opsi --extra / [y] dipilih, ditambahkan sheet "Kelas"
+     (khusus Metode 2), "Data bulanan" (rumus AVERAGEIFS), dan "jawa".
+
+6) Validasi Opsional (validator.py)
+   - Pengecekan LibreOffice headless (soffice) jika tersedia & --extra
+     aktif.
+   - Validasi regresi Metode 1 terhadap template atau validasi Metode 2
+     terhadap perhitungan SciPy independen (dengan flag --validate).
+
+
+2. RUMUS YANG DIGUNAKAN
+------------------------------------------------------------------------
+Semua parameter dihitung TERPISAH per bulan kalender (bulan 1 s.d. 12)
+untuk masing-masing DAS.
+
+a) Proporsi Nilai Nol (q):
+   q = m / n
+   - m = jumlah data bulanan bernilai <= 0 pada bulan kalender tsb.
+   - n = jumlah tahun valid pada bulan kalender tsb.
+
+b) Estimasi Parameter Gamma (alpha = shape, beta = scale):
+
+   * Metode 1 (Template - Method of Moments pada seluruh data):
+     - mean  = rata-rata seluruh data bulan kalender tsb.
+     - stdev = simpangan baku sampel (ddof = 1)
+     - lambda = mean / (stdev ^ 2)
+     - beta   = 1 / lambda = (stdev ^ 2) / mean
+     - alpha  = mean * lambda = (mean ^ 2) / (stdev ^ 2)
+
+   * Metode 2 (Mentor - Estimasi Thom / MLE hanya dari nilai > 0):
+     - Ambil hanya data positif (x_i > 0), sebanyak n_pos:
+     - A     = ln(mean_pos) - (1 / n_pos) * sum(ln(x_i))
+     - alpha = (1 + sqrt(1 + 4 * A / 3)) / (4 * A)
+     - beta  = mean_pos / alpha
+     - Guard: jika n_pos < 2 atau A <= 0, memakai fallback aman agar
+       tidak terjadi error pembagian nol / #NUM!.
+
+c) Transformasi Probabilitas Kumulatif ke Indeks SPI / SSI:
+   - G(x)     = CDF_Gamma(x; shape=alpha, scale=beta)
+                (pada Metode 2, jika x <= 0 maka G(x) = 0)
+   - H(x)     = q + (1 - q) * G(x)
+                (pada Metode 2, H(x) dibatasi ke [1e-10, 1 - 1e-10])
+   - SPI/SSI  = NORM.S.INV(H(x))   [invers CDF Normal Baku]
+                (pada Metode 2, jika q >= 1 maka SPI/SSI = 0)
+
+d) Klasifikasi Kekeringan McKee (1993) — Metode 2:
+   - SPI <= -2.0          : Sangat kering
+   - -2.0 < SPI <= -1.5   : Kering parah
+   - -1.5 < SPI <= -1.0   : Kering sedang
+   - -1.0 < SPI < 1.0     : Normal
+   - 1.0 <= SPI < 1.5     : Basah sedang
+   - 1.5 <= SPI < 2.0     : Sangat basah
+   - SPI >= 2.0           : Ekstrem basah
+
+
+3. FITUR-FITUR PROGRAM
+------------------------------------------------------------------------
+- CLI interaktif bernomor dengan validasi input, cegah karakter ilegal
+  pada nama file, dan konfirmasi sebelum menimpa file yang sudah ada.
+- Mendukung input .xlsx (format 5 baris header) dan .csv (format 5 baris
+  header maupun 1 baris header sederhana).
+- Deteksi otomatis jumlah hari, jumlah kolom DAS secara dinamis, hari
+  hilang, serta pemisahan otomatis bulan yang belum lengkap.
+- Dua metode perhitungan: Metode 1 (Template/MoM) dan Metode 2
+  (Mentor/Thom MLE + Klasifikasi McKee).
+- Penulisan Excel berkecepatan tinggi dengan XlsxWriter + progress bar
+  tqdm per DAS; ukuran file ringan (~1.8 MB untuk 493 DAS x 309 bulan).
+- Opsi sheet pendukung (--extra / prompt [y/N]) untuk menyertakan
+  sheet "Kelas", "Data bulanan" (rumus AVERAGEIFS), dan "jawa".
+- Argumen CLI opsional untuk otomasi & pengujian:
+  --file, --method, --output, --extra, --das, --include-incomplete,
+  dan --validate.
+- Penanganan error ramah (file terkunci/sedang dibuka di Excel, format
+  kolom tidak sesuai, template tidak ditemukan) serta guard untuk sel
+  kosong / data nol semua.
+========================================================================

@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Beranda - Hidro Toolkit Dashboard</title>
+  <link rel="stylesheet" href="/static/vendor/fonts/inter.css" />
+  <link rel="stylesheet" href="/static/vendor/fonts/material-symbols.css" />
+  <style>
+    @layer base { html, body { margin: 0; padding: 0; } body { overscroll-behavior: none; } }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #c5c5d3; border-radius: 9999px; }
+  </style>
+  <script src="/static/vendor/tailwindcss.js"></script>
+  <script src="/static/tailwind-config.js"></script>
+</head>
+<body class="bg-surface font-body-md text-on-surface antialiased">
+  <!-- Sidebar -->
+  <aside class="fixed left-0 top-0 h-screen w-[260px] bg-primary-container text-on-primary z-50 flex flex-col justify-between shadow-[0_1px_8px_rgba(0,0,0,0.04)]">
+    <div class="flex flex-col">
+      <div class="p-space-lg flex flex-col gap-space-xs">
+        <div class="flex items-center gap-space-sm">
+          <img alt="Hidro Toolkit Logo" class="h-8 w-8 rounded-lg object-contain bg-white/10 p-0.5" src="/static/vendor/logo.png" />
+          <div class="flex flex-col">
+            <span class="font-headline-md text-headline-md text-on-primary leading-none">Hidro Toolkit</span>
+            <span class="font-label-sm text-label-sm text-primary-fixed-dim leading-none mt-1">Local Web Suite</span>
+          </div>
+        </div>
+        <div class="mt-space-xs">
+          <span class="font-body-sm text-body-sm text-primary-fixed opacity-80">Mesin Hidrologi Otomatis</span>
+        </div>
+      </div>
+      <nav class="flex flex-col gap-space-xs px-space-sm mt-space-md">
+        <a aria-current="page" class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg transition-colors bg-secondary-container text-on-secondary-container font-semibold border-l-4 border-tertiary-fixed" href="/">
+          <span class="material-symbols-outlined text-[20px]">home</span>
+          <span class="font-body-md text-body-md">Beranda</span>
+        </a>
+        <a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-primary-fixed-dim hover:bg-primary hover:text-on-primary transition-colors" href="/spi">
+          <span class="material-symbols-outlined text-[20px]">ssid_chart</span>
+          <span class="font-body-md text-body-md">Analisis SPI / SSI</span>
+        </a>
+        <a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-primary-fixed-dim hover:bg-primary hover:text-on-primary transition-colors" href="/hujan">
+          <span class="material-symbols-outlined text-[20px]">rainy</span>
+          <span class="font-body-md text-body-md">Analisis Data Curah Hujan</span>
+        </a>
+        <a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-primary-fixed-dim hover:bg-primary hover:text-on-primary transition-colors" href="/riwayat">
+          <span class="material-symbols-outlined text-[20px]">inventory_2</span>
+          <span class="font-body-md text-body-md">Riwayat & Hasil</span>
+        </a>
+      </nav>
+    </div>
+    <div class="p-space-md m-space-sm rounded-lg bg-primary/40 flex flex-col gap-space-xs text-primary-fixed">
+      <div class="flex items-center gap-space-xs">
+        <span class="material-symbols-outlined text-[16px] text-tertiary-fixed">storage</span>
+        <span class="font-label-sm text-label-sm" id="sidebar-file-count">Memuat berkas...</span>
+      </div>
+      <div class="flex items-center gap-space-xs">
+        <span class="material-symbols-outlined text-[16px] text-primary-fixed-dim">terminal</span>
+        <span class="font-code-sm text-code-sm text-primary-fixed-dim">127.0.0.1:8000</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Shell -->
+  <div class="pl-[260px]">
+    <header class="fixed top-0 left-[260px] right-0 h-16 bg-surface-container-lowest shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-40 flex items-center justify-between px-space-xl">
+      <div class="flex items-center gap-space-md">
+        <div class="flex items-center gap-space-xs font-label-md text-label-md text-on-surface-variant">
+          <span class="text-primary font-semibold">Hidro Toolkit</span>
+          <span>/</span>
+          <span class="text-on-surface font-semibold">Beranda</span>
+        </div>
+      </div>
+      <div class="flex items-center gap-space-md">
+        <div class="flex items-center gap-space-xs bg-surface-container-low px-space-md py-space-xs rounded-full border border-secondary-fixed">
+          <span class="w-2 h-2 rounded-full bg-tertiary-container animate-pulse"></span>
+          <span class="font-label-sm text-label-sm text-on-surface">Server lokal: aktif</span>
+        </div>
+        <div class="flex items-center gap-space-xs bg-surface-container px-space-sm py-space-xs rounded-lg text-on-surface-variant">
+          <span class="material-symbols-outlined text-[16px]">code</span>
+          <span class="font-code-sm text-code-sm">Python 3.10 (SciPy/Pandas)</span>
+        </div>
+        <button id="btn-open-workspace" class="flex items-center gap-space-xs bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-label-md px-space-md py-space-xs rounded-lg transition-colors" type="button">
+          <span class="material-symbols-outlined text-[18px]">folder_open</span>
+          <span>Buka Folder Kerja</span>
+        </button>
+        <div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center">
+          <span class="material-symbols-outlined text-on-primary text-[18px]">person</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="relative pt-16 bg-surface">
+      <div class="w-full p-space-xl min-h-[calc(100vh-4rem)] flex flex-col gap-space-xl">
+        <!-- Hero & Telemetry -->
+        <section class="flex flex-col gap-space-lg">
+          <div class="flex flex-col md:flex-row md:items-end justify-between gap-space-md">
+            <div class="flex flex-col gap-space-xs max-w-3xl">
+              <div class="flex items-center gap-space-xs">
+                <span class="inline-block w-2.5 h-2.5 rounded-full bg-secondary-container"></span>
+                <span class="font-label-sm text-label-sm uppercase tracking-wider text-secondary">Workspace Operasional Lokal</span>
+              </div>
+              <h1 class="font-headline-xl text-headline-xl text-on-surface tracking-tight">Konsol Otomasi Hidrologi Lokal</h1>
+              <p class="font-body-lg text-body-lg text-on-surface-variant leading-relaxed">
+                Alat komputasi lokal untuk pemrosesan indeks kekeringan SPI/SSI dan audit kualitas data curah hujan lengkap tanpa koneksi internet.
+              </p>
+            </div>
+            <div class="flex items-center gap-space-sm self-start md:self-end">
+              <a href="/riwayat" class="flex items-center gap-space-xs px-space-md py-space-sm rounded-lg bg-surface-container-low hover:bg-surface-container text-primary font-label-md text-label-md transition-colors shadow-sm">
+                <span class="material-symbols-outlined text-[18px]">inventory_2</span>
+                <span>Repositori Hasil</span>
+              </a>
+              <a href="/spi" class="flex items-center gap-space-xs px-space-md py-space-sm rounded-lg bg-tertiary-fixed hover:bg-tertiary-fixed-dim text-on-tertiary-fixed font-label-md text-label-md transition-colors shadow-sm font-semibold">
+                <span class="material-symbols-outlined text-[18px]">play_arrow</span>
+                <span>Mulai Analisis</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Active Job Banner (hidden unless job running) -->
+          <div id="active-job-banner" class="hidden rounded-xl bg-surface-container-lowest p-space-md shadow-md border-l-4 border-tertiary-container flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+              <span class="material-symbols-outlined text-secondary animate-spin">autorenew</span>
+              <div>
+                <div class="font-label-md font-bold text-primary" id="banner-job-title">Proses sedang berjalan...</div>
+                <div class="font-body-sm text-on-surface-variant" id="banner-job-stage">Memantau progres...</div>
+              </div>
+            </div>
+            <a id="banner-job-link" href="/spi" class="px-4 py-2 rounded-lg bg-secondary text-on-secondary font-label-md font-semibold hover:bg-primary transition-colors">
+              Lihat Progres Langsung
+            </a>
+          </div>
+
+          <!-- 3 Metric Cards -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter">
+            <div class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-space-lg shadow-sm flex flex-col justify-between">
+              <div class="flex items-start justify-between">
+                <div class="flex flex-col">
+                  <span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Dataset Siap Olah</span>
+                  <span class="font-headline-lg text-headline-lg font-bold text-on-surface mt-space-xs" id="metric-datasets">-</span>
+                </div>
+                <div class="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-primary">
+                  <span class="material-symbols-outlined text-[22px]">table_view</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-space-xs mt-space-md pt-space-xs text-on-surface-variant">
+                <span class="material-symbols-outlined text-[16px] text-secondary">check_circle</span>
+                <span class="font-code-sm text-code-sm" id="metric-datasets-sub">Memuat folder dataset...</span>
+              </div>
+            </div>
+
+            <div class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-space-lg shadow-sm flex flex-col justify-between">
+              <div class="flex items-start justify-between">
+                <div class="flex flex-col">
+                  <span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Total Berkas Hasil</span>
+                  <span class="font-headline-lg text-headline-lg font-bold text-on-surface mt-space-xs" id="metric-outputs">-</span>
+                </div>
+                <div class="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-secondary">
+                  <span class="material-symbols-outlined text-[22px]">history_edu</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-space-xs mt-space-md pt-space-xs text-on-surface-variant">
+                <span class="w-2 h-2 rounded-full bg-tertiary-container"></span>
+                <span class="font-code-sm text-code-sm" id="metric-outputs-sub">Memeriksa data SOS & hasil...</span>
+              </div>
+            </div>
+
+            <div class="relative overflow-hidden rounded-xl bg-surface-container-lowest p-space-lg shadow-sm flex flex-col justify-between">
+              <div class="flex items-start justify-between">
+                <div class="flex flex-col min-w-0">
+                  <span class="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Folder Output Aktif</span>
+                  <span class="font-code-md text-code-md font-semibold text-primary truncate mt-space-xs">data SOS/ & hasil/</span>
+                </div>
+                <div class="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-primary-container shrink-0">
+                  <span class="material-symbols-outlined text-[22px]">folder_special</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-space-xs mt-space-md pt-space-xs text-on-surface-variant">
+                <span class="material-symbols-outlined text-[16px] text-tertiary">lock</span>
+                <span class="font-code-sm text-code-sm">Akses lokal 127.0.0.1 aman</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Two Primary Tool Cards -->
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-gutter">
+          <div class="rounded-xl bg-surface-container-lowest p-space-xl shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow">
+            <div class="flex flex-col gap-space-md">
+              <div class="flex items-center justify-between">
+                <span class="inline-flex items-center gap-1.5 px-space-sm py-0.5 rounded-full bg-surface-container-high text-primary font-label-sm text-label-sm">
+                  <span class="material-symbols-outlined text-[14px]">water_damage</span>
+                  Otomasi Kekeringan Hidrologi
+                </span>
+                <div class="w-12 h-12 rounded-xl bg-surface-container flex items-center justify-center text-primary relative">
+                  <span class="material-symbols-outlined text-[28px] text-secondary">ssid_chart</span>
+                  <span class="absolute bottom-1 right-1 w-2.5 h-2.5 rounded-full bg-tertiary-fixed shadow-sm"></span>
+                </div>
+              </div>
+              <div>
+                <h2 class="font-headline-lg text-headline-lg font-bold text-on-surface">Analisis SPI / SSI</h2>
+                <p class="font-body-md text-body-md text-on-surface-variant mt-space-xs leading-relaxed">
+                  Hitung indeks kekeringan hidrologi (SPI/SSI) menggunakan Metode 2 (Thom/MLE + klasifikasi McKee) atau Metode 1 (Template) untuk seluruh DAS.
+                </p>
+              </div>
+              <div class="p-space-md rounded-lg bg-surface-container-low flex flex-col gap-space-sm my-space-xs">
+                <div class="flex items-center gap-space-sm">
+                  <div class="w-5 h-5 rounded-full bg-secondary-fixed flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[14px] text-primary">check</span></div>
+                  <span class="font-body-sm text-body-sm text-on-surface font-medium">Pemrosesan ratusan DAS sekaligus ke sheet ringkas 'SPI'</span>
+                </div>
+                <div class="flex items-center gap-space-sm">
+                  <div class="w-5 h-5 rounded-full bg-secondary-fixed flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[14px] text-primary">check</span></div>
+                  <span class="font-body-sm text-body-sm text-on-surface font-medium">Opsi sheet pendukung: Kelas McKee, Data bulanan & data harian</span>
+                </div>
+              </div>
+            </div>
+            <div class="pt-space-md mt-space-sm border-t border-surface-container flex items-center justify-between">
+              <span class="font-code-sm text-code-sm text-outline">Output: data SOS/*.xlsx</span>
+              <a href="/spi" class="inline-flex items-center gap-2 px-space-lg py-2.5 rounded-lg bg-primary text-on-primary font-label-md font-semibold hover:bg-secondary transition-colors">
+                <span>Buka Alat SPI / SSI</span>
+                <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="rounded-xl bg-surface-container-lowest p-space-xl shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow">
+            <div class="flex flex-col gap-space-md">
+              <div class="flex items-center justify-between">
+                <span class="inline-flex items-center gap-1.5 px-space-sm py-0.5 rounded-full bg-surface-container-high text-primary font-label-sm text-label-sm">
+                  <span class="material-symbols-outlined text-[14px]">rainy</span>
+                  Audit & Laporan Curah Hujan
+                </span>
+                <div class="w-12 h-12 rounded-xl bg-surface-container flex items-center justify-center text-primary relative">
+                  <span class="material-symbols-outlined text-[28px] text-secondary">analytics</span>
+                  <span class="absolute bottom-1 right-1 w-2.5 h-2.5 rounded-full bg-tertiary-fixed shadow-sm"></span>
+                </div>
+              </div>
+              <div>
+                <h2 class="font-headline-lg text-headline-lg font-bold text-on-surface">Analisis Data Curah Hujan</h2>
+                <p class="font-body-md text-body-md text-on-surface-variant mt-space-xs leading-relaxed">
+                  Penggabungan dataset mentah, pengecekan data kosong, serta audit kualitas & konsistensi 10 tahap (RAPS, Massa Ganda, HHMT, laporan PDF & Excel).
+                </p>
+              </div>
+              <div class="p-space-md rounded-lg bg-surface-container-low flex flex-col gap-space-sm my-space-xs">
+                <div class="flex items-center gap-space-sm">
+                  <div class="w-5 h-5 rounded-full bg-secondary-fixed flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[14px] text-primary">check</span></div>
+                  <span class="font-body-sm text-body-sm text-on-surface font-medium">4 mode lengkap: Olah & Gabung, Cek Kosong, 10 Tahap, Seluruh Alur</span>
+                </div>
+                <div class="flex items-center gap-space-sm">
+                  <div class="w-5 h-5 rounded-full bg-secondary-fixed flex items-center justify-center shrink-0"><span class="material-symbols-outlined text-[14px] text-primary">check</span></div>
+                  <span class="font-body-sm text-body-sm text-on-surface font-medium">Laporan PDF resmi, Excel berwarna & 10 grafik PNG otomatis</span>
+                </div>
+              </div>
+            </div>
+            <div class="pt-space-md mt-space-sm border-t border-surface-container flex items-center justify-between">
+              <span class="font-code-sm text-code-sm text-outline">Output: hasil/*.pdf & *.xlsx</span>
+              <a href="/hujan" class="inline-flex items-center gap-2 px-space-lg py-2.5 rounded-lg bg-primary text-on-primary font-label-md font-semibold hover:bg-secondary transition-colors">
+                <span>Buka Audit Curah Hujan</span>
+                <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+              </a>
+            </div>
+          </div>
+        </section>
+
+        <!-- Recent Activity & Files -->
+        <section class="rounded-xl bg-surface-container-lowest p-space-xl shadow-sm flex flex-col gap-space-md">
+          <div class="flex flex-wrap items-center justify-between gap-space-md">
+            <div>
+              <h3 class="font-headline-lg text-headline-lg font-bold text-on-surface">Aktivitas & Riwayat Pemrosesan Terbaru</h3>
+              <p class="font-body-sm text-body-sm text-on-surface-variant">Diambil langsung dari riwayat eksekusi dan folder output lokal</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-space-xs">
+              <button data-filter="all" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary text-on-primary">Semua</button>
+              <button data-filter="spi" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-container-low text-on-surface-variant hover:bg-surface-container">SPI / SSI</button>
+              <button data-filter="hujan" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-container-low text-on-surface-variant hover:bg-surface-container">Curah Hujan</button>
+              <button id="btn-refresh-recent" class="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-container-low text-primary hover:bg-surface-container ml-2" type="button">
+                <span class="material-symbols-outlined text-[16px]">refresh</span>
+                <span>Segarkan</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="recent-list" class="flex flex-col divide-y divide-surface-container">
+            <div class="py-6 text-center text-sm text-on-surface-variant">Memuat aktivitas terbaru...</div>
+          </div>
+
+          <div class="pt-space-sm flex justify-end">
+            <a href="/riwayat" class="inline-flex items-center gap-1 text-sm font-semibold text-secondary hover:text-primary">
+              <span>Lihat Riwayat Lengkap & Repositori</span>
+              <span class="material-symbols-outlined text-[18px]">chevron_right</span>
+            </a>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="/static/app.js"></script>
+  <script>
+    (function () {
+      let currentFilter = "all";
+      let cachedJobs = [];
+      let cachedFiles = [];
+
+      document.getElementById("btn-open-workspace").addEventListener("click", () => HidroApp.openFolder("root"));
+
+      document.querySelectorAll(".filter-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          currentFilter = btn.dataset.filter;
+          document.querySelectorAll(".filter-btn").forEach((b) => {
+            const active = b.dataset.filter === currentFilter;
+            b.className = active
+              ? "filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary text-on-primary"
+              : "filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-container-low text-on-surface-variant hover:bg-surface-container";
+          });
+          renderRecent();
+        });
+      });
+
+      function renderRecent() {
+        const container = document.getElementById("recent-list");
+        const items = [];
+
+        for (const j of cachedJobs) {
+          if (currentFilter !== "all" && j.kind !== currentFilter) continue;
+          items.push({ type: "job", sortTime: j.started_at || "", data: j });
+        }
+
+        if (items.length === 0) {
+          const filesFiltered = cachedFiles.filter((f) => currentFilter === "all" || f.scope === currentFilter).slice(0, 6);
+          if (filesFiltered.length === 0) {
+            container.innerHTML = `<div class="py-8 text-center text-sm text-on-surface-variant">Belum ada riwayat pemrosesan. Mulai dari menu Analisis SPI / SSI atau Analisis Data Curah Hujan.</div>`;
+            return;
+          }
+          container.innerHTML = filesFiltered.map((f) => `
+            <div class="py-3 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 rounded-lg bg-surface-container flex items-center justify-center text-primary shrink-0">
+                  <span class="material-symbols-outlined text-[20px]">${f.category === "pdf" ? "picture_as_pdf" : f.category === "png" ? "bar_chart" : "table_view"}</span>
+                </div>
+                <div class="min-w-0">
+                  <div class="font-body-md font-semibold text-on-surface truncate">${HidroApp.escapeHtml(f.name)}</div>
+                  <div class="font-code-sm text-on-surface-variant">${HidroApp.escapeHtml(f.folder_label)}/ • ${f.size_label} • ${f.modified_at}</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="HidroApp.openFile('${f.scope}','${HidroApp.escapeHtml(f.rel_path)}')" class="px-3 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-primary text-xs font-semibold">Buka File</button>
+                <a href="/api/files/download?scope=${encodeURIComponent(f.scope)}&path=${encodeURIComponent(f.rel_path)}" class="px-3 py-1.5 rounded-lg bg-secondary text-on-secondary text-xs font-semibold hover:bg-primary">Unduh</a>
+              </div>
+            </div>
+          `).join("");
+          return;
+        }
+
+        container.innerHTML = items.slice(0, 8).map(({ data: j }) => {
+          const isOk = j.status === "completed";
+          const isRun = j.status === "running";
+          const badge = isOk
+            ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-semibold">Selesai</span>`
+            : isRun
+            ? `<span class="px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed text-[11px] font-semibold">Berjalan (${Math.round(j.percent)}%)</span>`
+            : `<span class="px-2 py-0.5 rounded-full bg-error-container text-on-error-container text-[11px] font-semibold">${j.status === "cancelled" ? "Dibatalkan" : "Gagal"}</span>`;
+
+          const res = j.result || {};
+          const dlRel = res.rel_path || res.pdf_rel_path || "";
+          const actionBtn = isOk && dlRel
+            ? `<button onclick="HidroApp.openFile('${res.scope}','${HidroApp.escapeHtml(dlRel)}')" class="px-3 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-primary text-xs font-semibold">Buka File</button>`
+            : `<a href="/${j.kind === "spi" ? "spi" : "hujan"}" class="px-3 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-primary text-xs font-semibold">${isRun ? "Pantau" : "Coba Lagi"}</a>`;
+
+          return `
+            <div class="py-3 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-9 h-9 rounded-lg bg-surface-container flex items-center justify-center text-primary shrink-0">
+                  <span class="material-symbols-outlined text-[20px]">${j.kind === "spi" ? "ssid_chart" : "rainy"}</span>
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-body-md font-semibold text-on-surface truncate">${HidroApp.escapeHtml(j.title)}</span>
+                    ${badge}
+                  </div>
+                  <div class="font-code-sm text-on-surface-variant">${HidroApp.escapeHtml(j.started_at || "")} • Durasi: ${HidroApp.formatDuration(j.elapsed_seconds)}</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">${actionBtn}</div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      async function loadDashboard() {
+        try {
+          const [spiDs, hujanSrc, filesRes, jobsRes, activeRes] = await Promise.all([
+            HidroApp.apiRequest("/api/spi/datasets"),
+            HidroApp.apiRequest("/api/hujan/sources"),
+            HidroApp.apiRequest("/api/files"),
+            HidroApp.apiRequest("/api/jobs/recent?limit=12"),
+            HidroApp.apiRequest("/api/jobs/active"),
+          ]);
+
+          const nSpiDs = (spiDs.datasets || []).length;
+          const nHujanFiles = (hujanSrc.sources || []).reduce((acc, s) => acc + (s.file_count || 0), 0);
+          document.getElementById("metric-datasets").textContent = `${nSpiDs + nHujanFiles} Berkas`;
+          document.getElementById("metric-datasets-sub").textContent = `${nSpiDs} dataset SPI • ${nHujanFiles} berkas hujan`;
+
+          cachedFiles = filesRes.files || [];
+          const counts = filesRes.counts || { total: 0, spi: 0, pdf: 0 };
+          document.getElementById("metric-outputs").textContent = `${counts.total} Berkas`;
+          document.getElementById("metric-outputs-sub").textContent = `${counts.spi} file SPI • ${counts.pdf} laporan PDF`;
+          document.getElementById("sidebar-file-count").textContent = `Output tersimpan: ${counts.total} berkas`;
+
+          cachedJobs = jobsRes.jobs || [];
+          renderRecent();
+
+          const banner = document.getElementById("active-job-banner");
+          if (activeRes.job) {
+            banner.classList.remove("hidden");
+            document.getElementById("banner-job-title").textContent = activeRes.job.title;
+            document.getElementById("banner-job-stage").textContent = `${activeRes.job.current_stage} (${Math.round(activeRes.job.percent)}%)`;
+            document.getElementById("banner-job-link").href = activeRes.job.kind === "spi" ? "/spi" : "/hujan";
+          } else {
+            banner.classList.add("hidden");
+          }
+        } catch (err) {
+          HidroApp.showToast(err.message, "error");
+        }
+      }
+
+      document.getElementById("btn-refresh-recent").addEventListener("click", loadDashboard);
+      loadDashboard();
+    })();
+  </script>
+</body>
+</html>
