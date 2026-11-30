@@ -30,7 +30,7 @@ if not exist ".venv\Scripts\python.exe" (
 
 call ".venv\Scripts\activate.bat"
 
-python -c "import fastapi, uvicorn, openpyxl, xlsxwriter, pandas, scipy, statsmodels, matplotlib, seaborn, reportlab" >nul 2>nul
+python -c "import fastapi, uvicorn, openpyxl, python_calamine, xlsxwriter, pandas, scipy, statsmodels, matplotlib, seaborn, reportlab, pptx" >nul 2>nul
 if errorlevel 1 (
     echo [INFO] Menginstal dependensi dari requirements.txt ...
     pip install -r requirements.txt

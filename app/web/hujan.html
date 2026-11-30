@@ -45,14 +45,14 @@
         </a>
         <a class="flex items-center gap-space-md px-space-md py-space-sm rounded-lg text-primary-fixed-dim hover:bg-primary hover:text-on-primary transition-colors" href="/riwayat">
           <span class="material-symbols-outlined text-[20px]">inventory_2</span>
-          <span class="font-body-md text-body-md">Riwayat & Hasil</span>
+          <span class="font-body-md text-body-md">Riwayat &amp; Hasil</span>
         </a>
       </nav>
     </div>
     <div class="p-space-md m-space-sm rounded-lg bg-primary/40 flex flex-col gap-space-xs text-primary-fixed">
       <div class="flex items-center gap-space-xs">
         <span class="material-symbols-outlined text-[16px] text-tertiary-fixed">storage</span>
-        <span class="font-label-sm text-label-sm">Output: hasil/</span>
+        <span class="font-label-sm text-label-sm">Output: hasil/&lt;proses&gt;/</span>
       </div>
       <div class="flex items-center gap-space-xs">
         <span class="material-symbols-outlined text-[16px] text-primary-fixed-dim">terminal</span>
@@ -91,7 +91,7 @@
               <span>Sistem Verifikasi &amp; Kontrol Kualitas Pos Hujan Hidrologi</span>
             </div>
             <h1 class="font-headline-xl text-headline-xl text-primary font-bold tracking-tight">Analisis Data Curah Hujan</h1>
-            <p class="font-body-md text-body-md text-on-surface-variant mt-1">Penggabungan data mentah, cek kelengkapan, serta audit kualitas &amp; konsistensi 10 tahap (PDF + Excel + Grafik).</p>
+            <p class="font-body-md text-body-md text-on-surface-variant mt-1">Folder hasil terpisah per proses, analisis koordinat &amp; jarak antar pos, laporan PDF resmi, Excel, dan presentasi PPTX.</p>
           </div>
 
           <div class="bg-surface-container-low p-1.5 rounded-xl inline-flex flex-wrap gap-1 shadow-sm max-w-fit">
@@ -117,7 +117,7 @@
         <!-- 2-Column Workspace -->
         <div class="grid grid-cols-12 gap-space-lg items-start">
           <!-- Left: Parameter Form -->
-          <div class="col-span-12 xl:col-span-4 flex flex-col gap-space-md">
+          <div class="col-span-12 xl:col-span-5 flex flex-col gap-space-md">
             <div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-space-md">
               <div class="flex items-center justify-between pb-space-xs border-b border-surface-container">
                 <div class="flex items-center gap-space-xs text-primary">
@@ -130,13 +130,35 @@
                 </button>
               </div>
 
-              <!-- Section: Tahun & File (untuk mode gabung / cek / full) -->
+              <!-- Nama Proses Analisis (wajib untuk analisis/full) -->
+              <div id="sec-nama-proses" class="flex flex-col gap-2">
+                <label class="font-label-md font-semibold text-on-surface flex items-center gap-1">
+                  <span>Nama Proses Analisis</span>
+                  <span class="text-error">*</span>
+                </label>
+                <input id="hujan-nama-proses" type="text" maxlength="60" value="Citanduy_Nov2026" class="bg-surface-container-low px-3 py-2 rounded-lg text-sm border border-outline-variant focus:outline-none focus:border-secondary" placeholder="mis. Citanduy_Nov2026" />
+                <div id="process-conflict-box" class="hidden bg-tertiary-fixed/40 p-2.5 rounded-lg text-xs flex flex-col gap-1.5">
+                  <span class="font-semibold text-on-tertiary-fixed">Folder proses sudah ada. Pilih tindakan:</span>
+                  <div class="flex gap-4">
+                    <label class="flex items-center gap-1.5 cursor-pointer">
+                      <input type="radio" name="conflict_mode" value="version" checked class="accent-secondary" />
+                      <span>Buat versi baru (_2, _3, ...)</span>
+                    </label>
+                    <label class="flex items-center gap-1.5 cursor-pointer">
+                      <input type="radio" name="conflict_mode" value="overwrite" class="accent-secondary" />
+                      <span>Timpa folder lama</span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Section: Tahun & File (gabung / cek / full) -->
               <div id="sec-files" class="hidden flex-col gap-3">
                 <div class="flex items-center justify-between">
                   <label class="font-label-md font-semibold text-on-surface" id="files-label">Pilih File Dataset</label>
                   <button id="btn-toggle-all-files" type="button" class="text-xs font-semibold text-secondary hover:underline">Pilih Semua</button>
                 </div>
-                <div id="hujan-file-list" class="max-h-40 overflow-y-auto bg-surface-container-low rounded-lg p-2 flex flex-col gap-1 text-xs"></div>
+                <div id="hujan-file-list" class="max-h-36 overflow-y-auto bg-surface-container-low rounded-lg p-2 flex flex-col gap-1 text-xs"></div>
               </div>
 
               <div id="sec-years" class="hidden grid-cols-2 gap-3">
@@ -176,7 +198,29 @@
                     <span>Pos Pembanding (Min. 2)</span>
                     <span id="pb-count" class="text-xs font-code-sm text-secondary">0 Terpilih</span>
                   </label>
-                  <div id="hujan-pb-list" class="flex flex-wrap gap-1.5 p-2 bg-surface-container-low rounded-lg max-h-36 overflow-y-auto"></div>
+                  <div id="hujan-pb-list" class="flex flex-wrap gap-1.5 p-2 bg-surface-container-low rounded-lg max-h-32 overflow-y-auto"></div>
+                </div>
+
+                <!-- Pratinjau & Koreksi Koordinat Pos -->
+                <div class="flex flex-col gap-1.5">
+                  <div class="flex items-center justify-between">
+                    <label class="font-label-md font-semibold text-on-surface">Koordinat Pos (Pratinjau &amp; Koreksi Manual)</label>
+                    <button id="btn-reload-coords" type="button" class="text-xs text-secondary hover:underline font-semibold">Muat Ulang</button>
+                  </div>
+                  <div class="overflow-x-auto bg-surface-container-low rounded-lg p-2 max-h-48">
+                    <table class="w-full text-[11px] text-left">
+                      <thead class="text-primary font-semibold border-b border-outline-variant">
+                        <tr>
+                          <th class="p-1">Pos</th>
+                          <th class="p-1">Teks Asli</th>
+                          <th class="p-1">Lat</th>
+                          <th class="p-1">Lon</th>
+                          <th class="p-1">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody id="coords-tbody" class="divide-y divide-surface-container"></tbody>
+                    </table>
+                  </div>
                 </div>
 
                 <div class="flex flex-col gap-1.5">
@@ -204,6 +248,14 @@
                     <input id="hujan-end-date" type="date" class="bg-surface-container-low px-2 py-1.5 rounded-lg text-xs" />
                   </div>
                 </div>
+
+                <label class="flex items-center gap-2.5 p-2.5 rounded-lg bg-surface-container-low cursor-pointer text-sm">
+                  <input id="hujan-buat-ppt" type="checkbox" checked class="accent-secondary" />
+                  <div>
+                    <div class="font-semibold text-primary">Buat PPT otomatis (.pptx siap presentasi)</div>
+                    <div class="text-xs text-on-surface-variant">Disimpan di <code class="font-code-sm">presentasi/&lt;nama_proses&gt;.pptx</code></div>
+                  </div>
+                </label>
               </div>
 
               <button id="btn-run-hujan" type="button" class="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-tertiary-fixed hover:bg-tertiary-fixed-dim text-on-tertiary-fixed font-label-md font-bold shadow-sm transition-colors">
@@ -214,7 +266,7 @@
           </div>
 
           <!-- Right: Live Process View -->
-          <div class="col-span-12 xl:col-span-8 flex flex-col gap-space-lg">
+          <div class="col-span-12 xl:col-span-7 flex flex-col gap-space-lg">
             <div id="hujan-process-panel" class="bg-surface-container-lowest rounded-2xl shadow-lg p-space-xl flex flex-col gap-space-lg relative overflow-hidden">
               <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-secondary via-tertiary-container to-secondary"></div>
               <div class="flex flex-wrap items-center justify-between gap-4">
@@ -255,16 +307,16 @@
               </div>
 
               <div id="proc-done" class="hidden bg-surface-container-low p-4 rounded-xl flex flex-wrap items-center justify-between gap-3">
-                <div class="flex items-center gap-3">
+                <div class="flex items-start gap-3 flex-1 min-w-[260px]">
                   <span class="material-symbols-outlined text-secondary text-[28px]">task_alt</span>
-                  <div>
+                  <div class="flex-1">
                     <div class="font-headline-md font-bold text-primary">Proses Selesai!</div>
                     <div id="proc-done-text" class="font-body-sm text-on-surface-variant"></div>
                   </div>
                 </div>
                 <div class="flex items-center gap-2">
                   <button id="proc-open-folder" type="button" class="px-3 py-2 rounded-lg bg-surface-container-lowest text-primary text-xs font-semibold hover:bg-surface-container">Buka Folder Hasil</button>
-                  <button id="proc-download" type="button" class="px-4 py-2 rounded-lg bg-secondary text-on-secondary text-xs font-semibold hover:bg-primary">Unduh File</button>
+                  <button id="proc-download" type="button" class="px-4 py-2 rounded-lg bg-secondary text-on-secondary text-xs font-semibold hover:bg-primary">Unduh PDF</button>
                   <button id="proc-rerun" type="button" class="px-3 py-2 rounded-lg bg-tertiary-fixed text-on-tertiary-fixed text-xs font-semibold hover:bg-tertiary-fixed-dim">Jalankan Lagi</button>
                 </div>
               </div>
@@ -281,7 +333,7 @@
               </div>
             </div>
 
-            <!-- Tabel Rekap Kelengkapan (untuk mode gabung / cek) -->
+            <!-- Tabel Rekap Kelengkapan -->
             <div id="rekap-card" class="hidden bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-3">
               <h3 class="font-headline-md font-bold text-primary">Hasil Rekap Kelengkapan Data Curah Hujan</h3>
               <div class="overflow-x-auto max-h-96">
@@ -315,6 +367,7 @@
       let sourcesData = [];
       let stationsInfo = { stations: [] };
       let selectedPembanding = new Set();
+      let manualCoords = {};
 
       document.getElementById("btn-open-hasil").addEventListener("click", () => HidroApp.openFolder("hujan"));
 
@@ -345,6 +398,7 @@
         },
         onCompleted: (job) => {
           loadAllMetadata();
+          checkProcessConflict();
           if (job.result && Array.isArray(job.result.rekap)) {
             renderRekapTable(job.result.rekap);
           }
@@ -373,6 +427,62 @@
         `).join("");
       }
 
+      async function checkProcessConflict() {
+        const name = (document.getElementById("hujan-nama-proses").value || "").trim();
+        const box = document.getElementById("process-conflict-box");
+        if (!name || (currentMode !== "analisis" && currentMode !== "full")) {
+          box.classList.add("hidden");
+          return;
+        }
+        try {
+          const res = await HidroApp.apiRequest(`/api/hujan/check-process?name=${encodeURIComponent(name)}`);
+          box.classList.toggle("hidden", !res.exists);
+        } catch {
+          box.classList.add("hidden");
+        }
+      }
+
+      async function loadCoordinatesPreview() {
+        const posUtama = document.getElementById("hujan-pos-utama").value;
+        const active = [posUtama, ...Array.from(selectedPembanding)].filter(Boolean);
+        const tbody = document.getElementById("coords-tbody");
+        if (!active.length) {
+          tbody.innerHTML = `<tr><td colspan="5" class="p-2 text-on-surface-variant">Pilih pos terlebih dahulu.</td></tr>`;
+          return;
+        }
+        try {
+          const res = await HidroApp.apiRequest(`/api/hujan/coordinates?stations=${encodeURIComponent(active.join(","))}`);
+          const rows = res.coordinates || [];
+          tbody.innerHTML = rows.map((c) => {
+            const ov = manualCoords[c.pos] || {};
+            const latVal = ov.lat !== undefined ? ov.lat : (c.lat ?? "");
+            const lonVal = ov.lon !== undefined ? ov.lon : (c.lon ?? "");
+            const ok = latVal !== "" && lonVal !== "";
+            return `
+              <tr>
+                <td class="p-1 font-semibold">${HidroApp.escapeHtml(c.pos)}</td>
+                <td class="p-1 font-code-sm text-on-surface-variant max-w-[110px] truncate" title="${HidroApp.escapeHtml(c.teks_asli || "")}">${HidroApp.escapeHtml(c.teks_asli || "-")}</td>
+                <td class="p-1"><input type="number" step="0.000001" data-pos="${HidroApp.escapeHtml(c.pos)}" data-axis="lat" value="${latVal}" class="coord-in w-20 bg-surface-container-lowest px-1 py-0.5 rounded border border-outline-variant font-code-sm" placeholder="-7.xxx" /></td>
+                <td class="p-1"><input type="number" step="0.000001" data-pos="${HidroApp.escapeHtml(c.pos)}" data-axis="lon" value="${lonVal}" class="coord-in w-20 bg-surface-container-lowest px-1 py-0.5 rounded border border-outline-variant font-code-sm" placeholder="108.xxx" /></td>
+                <td class="p-1"><span class="px-1.5 py-0.5 rounded ${ok ? "bg-emerald-100 text-emerald-800" : "bg-error-container text-on-error-container"}">${ok ? "Valid" : "Tidak terbaca"}</span></td>
+              </tr>
+            `;
+          }).join("");
+
+          tbody.querySelectorAll(".coord-in").forEach((inp) => {
+            inp.addEventListener("input", () => {
+              const pos = inp.dataset.pos;
+              const axis = inp.dataset.axis;
+              manualCoords[pos] = manualCoords[pos] || {};
+              const v = inp.value.trim();
+              manualCoords[pos][axis] = v === "" ? null : Number(v);
+            });
+          });
+        } catch (err) {
+          tbody.innerHTML = `<tr><td colspan="5" class="p-2 text-error">${HidroApp.escapeHtml(err.message)}</td></tr>`;
+        }
+      }
+
       function setMode(mode) {
         currentMode = mode;
         document.querySelectorAll(".tab-btn").forEach((b) => {
@@ -382,10 +492,12 @@
             : "tab-btn px-space-md py-2 rounded-lg font-body-md text-on-surface-variant hover:text-primary transition-all flex items-center gap-space-xs";
         });
 
+        const secNama = document.getElementById("sec-nama-proses");
         const secFiles = document.getElementById("sec-files");
         const secYears = document.getElementById("sec-years");
         const secAnalisis = document.getElementById("sec-analisis");
 
+        secNama.classList.toggle("hidden", mode === "gabung" || mode === "cek");
         secFiles.classList.toggle("hidden", mode === "analisis");
         secFiles.classList.toggle("flex", mode !== "analisis");
         secYears.classList.toggle("hidden", mode !== "gabung" && mode !== "full");
@@ -400,6 +512,7 @@
         };
         document.getElementById("btn-run-hujan-label").textContent = labels[mode];
         renderFileList();
+        checkProcessConflict();
       }
 
       function renderFileList() {
@@ -471,6 +584,8 @@
         document.getElementById("label-all").textContent = stationsInfo.min_date
           ? `${stationsInfo.min_date} s/d ${stationsInfo.max_date}`
           : "-";
+
+        loadCoordinatesPreview();
       }
 
       async function loadAllMetadata() {
@@ -490,6 +605,8 @@
 
       document.querySelectorAll(".tab-btn").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
       document.getElementById("btn-refresh-hujan").addEventListener("click", loadAllMetadata);
+      document.getElementById("btn-reload-coords").addEventListener("click", loadCoordinatesPreview);
+      document.getElementById("hujan-nama-proses").addEventListener("input", checkProcessConflict);
       document.getElementById("hujan-pos-utama").addEventListener("change", () => {
         selectedPembanding.clear();
         renderStations();
@@ -513,9 +630,19 @@
       document.getElementById("btn-run-hujan").addEventListener("click", async () => {
         const filesChecked = Array.from(document.querySelectorAll(".hujan-file-cb:checked")).map((c) => c.value);
         const periodMode = document.querySelector('input[name="hujan_period"]:checked').value;
+        const conflictMode = document.querySelector('input[name="conflict_mode"]:checked')?.value || "version";
+        const conflictVisible = !document.getElementById("process-conflict-box").classList.contains("hidden");
+
+        if (conflictVisible && conflictMode === "overwrite") {
+          if (!confirm("Folder proses sudah ada. Yakin ingin menimpa hasil di dalam folder tersebut?")) return;
+        }
 
         const payload = {
           mode: currentMode,
+          nama_proses: document.getElementById("hujan-nama-proses").value,
+          conflict_mode: conflictMode,
+          buat_ppt: document.getElementById("hujan-buat-ppt").checked,
+          manual_coords: manualCoords,
           source_folder: currentMode === "gabung" ? "dataset_hujan" : "gabungan",
           raw_folder: "dataset_hujan",
           files: filesChecked.length ? filesChecked : null,
@@ -544,6 +671,7 @@
 
       setMode("analisis");
       loadAllMetadata();
+      checkProcessConflict();
       monitor.restoreActiveJob();
     })();
   </script>

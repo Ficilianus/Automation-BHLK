@@ -559,3 +559,198 @@ def analisis_hhmt_berwarna(
     df_rincian = pd.DataFrame(rincian_penandaan)
 
     return df_hhmt, df_rincian, monthly_by_pos_year
+
+
+_NAMA_BULAN_ID = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
+
+
+def _monthly_daily_signature(grp: pd.Series) -> Optional[Tuple[int, Tuple[Optional[float], ...]]]:
+    """
+    Membuat signature unik dari deret data harian suatu bulan (hari ke-1 s/d akhir bulan).
+    Mengembalikan None jika bulan kosong total atau seluruh hari bernilai 0 mm
+    (agar bulan kemarau kering alami 0 mm tidak dianggap duplikat salin-tempel).
+    """
+    if grp is None or len(grp) == 0:
+        return None
+    grp_sorted = grp.sort_index()
+    vals = tuple(None if pd.isna(v) else round(float(v), 3) for v in grp_sorted.values)
+    # Minimal ada satu hari hujan > 0 mm agar bermakna sebagai pola duplikat
+    if not any(v is not None and v > 0.0 for v in vals):
+        return None
+    return (len(vals), vals)
+
+
+def analisis_hhmb_berwarna(
+    df: pd.DataFrame,
+    pos_utama: str,
+    ambang_fisik: float = config.AMBANG_HHMT_FISIK,
+) -> pd.DataFrame:
+    """
+    Menyusun Tabel Hujan Harian Maksimum Bulanan (HHMB) khusus untuk Pos Target (pos_utama):
+    | No | Tahun | Bulan | HHMB (mm) | Keterangan | _warna_hex |
+
+    Deteksi duplikat memeriksa apakah data HARIAN per hari dalam 1 bulan penuh sama persis
+    dengan bulan lain pada Pos Target (misal Okt 2015 == Okt 2016 setiap harinya).
+    Aturan pewarnaan:
+    - Merah pudar (#F7C6C6): melebihi ambang fisik / SNI (> 150 mm)
+    - Kuning pudar (#FFF2A8): data harian 1 bulan penuh sama persis dengan bulan lain
+    - Abu-abu (#E7E9ED): kosong total atau 0 mm
+    """
+    cols_out = ["No", "Tahun", "Bulan", "HHMB (mm)", "Keterangan", "_warna_hex"]
+    if pos_utama not in df.columns:
+        return pd.DataFrame(columns=cols_out)
+
+    s = df[pos_utama]
+    records = []
+    sig_groups: Dict[Tuple[int, Tuple[Optional[float], ...]], List[Tuple[int, int, str]]] = {}
+
+    for (thn, bln), grp in s.groupby([s.index.year, s.index.month]):
+        thn_i = int(thn)
+        bln_i = int(bln)
+        bln_lbl = _NAMA_BULAN_ID[bln_i - 1]
+        valid = grp.dropna()
+        max_v = float(valid.max()) if len(valid) > 0 else np.nan
+        sig = _monthly_daily_signature(grp)
+        if sig is not None:
+            sig_groups.setdefault(sig, []).append((thn_i, bln_i, f"{bln_lbl} {thn_i}"))
+        records.append({
+            "Tahun": thn_i,
+            "BulanNum": bln_i,
+            "Bulan": bln_lbl,
+            "val": max_v,
+            "sig": sig,
+        })
+
+    rows = []
+    for idx, rec in enumerate(records, start=1):
+        v = rec["val"]
+        sig = rec["sig"]
+        label_self = f"{rec['Bulan']} {rec['Tahun']}"
+        pasangan = []
+        if sig is not None and len(sig_groups.get(sig, [])) > 1:
+            pasangan = [lbl for _, _, lbl in sig_groups[sig] if lbl != label_self]
+
+        is_dup = len(pasangan) > 0
+        dup_txt = f"Duplikat harian sama persis dgn {', '.join(pasangan[:3])}"
+        if len(pasangan) > 3:
+            dup_txt += f" (+{len(pasangan) - 3} bln)"
+
+        if pd.isna(v):
+            val_disp = "—"
+            warna = config.WARNA_HHMT_ABU
+            ket = "Kosong"
+        else:
+            val_disp = f"{v:.1f}"
+            is_ext = v > ambang_fisik
+            if is_ext and is_dup:
+                warna = config.WARNA_HHMT_MERAH
+                ket = f"Melebihi batas (>{ambang_fisik:.0f} mm) & {dup_txt}"
+            elif is_ext:
+                warna = config.WARNA_HHMT_MERAH
+                ket = f"Melebihi batas (>{ambang_fisik:.0f} mm)"
+            elif is_dup:
+                warna = config.WARNA_HHMT_KUNING
+                ket = dup_txt
+            elif v == 0:
+                warna = config.WARNA_HHMT_ABU
+                ket = "Nol (0 mm)"
+            else:
+                warna = config.WARNA_HHMT_PUTIH
+                ket = "Normal"
+
+        rows.append(
+            {
+                "No": idx,
+                "Tahun": rec["Tahun"],
+                "Bulan": rec["Bulan"],
+                "HHMB (mm)": val_disp,
+                "Keterangan": ket,
+                "_warna_hex": warna,
+            }
+        )
+
+    return pd.DataFrame(rows)
+
+
+def deteksi_duplikat_bulanan_antar_pos(
+    df: pd.DataFrame,
+    pos_utama: str,
+    pos_pembanding: List[str],
+    ambang_fisik: float = config.AMBANG_HHMT_FISIK,
+) -> pd.DataFrame:
+    """
+    Membandingkan setiap bulan pada Pos Target (pos_utama) terhadap seluruh bulan
+    pada masing-masing Pos Pembanding, mengecek apakah data harian per hari dalam 1 bulan penuh
+    sama persis (identik). Hanya pasangan yang sama persis yang dikembalikan.
+    """
+    cols_out = [
+        "No",
+        "Tahun (Target)",
+        "Bulan (Target)",
+        "HHMB Target (mm)",
+        "Pos Pembanding",
+        "Tahun (Pembanding)",
+        "Bulan (Pembanding)",
+        "HHMB Pembanding (mm)",
+        "Keterangan",
+        "_warna_hex",
+    ]
+    if pos_utama not in df.columns or not pos_pembanding:
+        return pd.DataFrame(columns=cols_out)
+
+    # Kumpulkan signature semua bulan pada setiap pos pembanding
+    pembanding_map: Dict[Tuple[int, Tuple[Optional[float], ...]], List[Dict]] = {}
+    for pos_p in pos_pembanding:
+        if pos_p not in df.columns or pos_p == pos_utama:
+            continue
+        sp = df[pos_p]
+        for (thn_p, bln_p), grp_p in sp.groupby([sp.index.year, sp.index.month]):
+            sig_p = _monthly_daily_signature(grp_p)
+            if sig_p is None:
+                continue
+            valid_p = grp_p.dropna()
+            max_p = float(valid_p.max()) if len(valid_p) > 0 else np.nan
+            pembanding_map.setdefault(sig_p, []).append({
+                "pos": pos_p,
+                "tahun": int(thn_p),
+                "bulan_num": int(bln_p),
+                "bulan": _NAMA_BULAN_ID[int(bln_p) - 1],
+                "max_v": max_p,
+            })
+
+    rows = []
+    su = df[pos_utama]
+    idx_no = 0
+    for (thn_u, bln_u), grp_u in su.groupby([su.index.year, su.index.month]):
+        sig_u = _monthly_daily_signature(grp_u)
+        if sig_u is None:
+            continue
+        matches = pembanding_map.get(sig_u)
+        if not matches:
+            continue
+        valid_u = grp_u.dropna()
+        max_u = float(valid_u.max()) if len(valid_u) > 0 else np.nan
+        thn_ui = int(thn_u)
+        bln_ui = int(bln_u)
+        bln_u_lbl = _NAMA_BULAN_ID[bln_ui - 1]
+
+        for m in matches:
+            idx_no += 1
+            same_ym = (thn_ui == m["tahun"] and bln_ui == m["bulan_num"])
+            ket = "Data harian 1 bulan penuh sama persis (Periode sama)" if same_ym else "Data harian 1 bulan penuh sama persis"
+            is_ext = pd.notna(max_u) and max_u > ambang_fisik
+            warna = config.WARNA_HHMT_MERAH if is_ext else config.WARNA_HHMT_KUNING
+            rows.append({
+                "No": idx_no,
+                "Tahun (Target)": thn_ui,
+                "Bulan (Target)": bln_u_lbl,
+                "HHMB Target (mm)": f"{max_u:.1f}" if pd.notna(max_u) else "—",
+                "Pos Pembanding": m["pos"],
+                "Tahun (Pembanding)": m["tahun"],
+                "Bulan (Pembanding)": m["bulan"],
+                "HHMB Pembanding (mm)": f"{m['max_v']:.1f}" if pd.notna(m["max_v"]) else "—",
+                "Keterangan": ket,
+                "_warna_hex": warna,
+            })
+
+    return pd.DataFrame(rows, columns=cols_out)

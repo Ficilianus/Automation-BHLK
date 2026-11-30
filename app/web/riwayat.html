@@ -100,14 +100,26 @@
           </div>
         </div>
 
+        <!-- Proses Analisis Curah Hujan (Per Folder) -->
+        <section class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-3">
+          <div class="flex items-center justify-between">
+            <h2 class="font-headline-md font-bold text-primary">Riwayat Proses Analisis Curah Hujan</h2>
+            <span class="text-xs text-on-surface-variant">Setiap analisis tersimpan di <code class="font-code-sm">hasil/&lt;nama_proses&gt;/</code></span>
+          </div>
+          <div id="hujan-processes-list" class="flex flex-col divide-y divide-surface-container text-sm">
+            <div class="py-4 text-on-surface-variant">Memuat daftar proses...</div>
+          </div>
+        </section>
+
         <!-- Filter Tabs & Search -->
         <div class="bg-surface-container-lowest rounded-xl p-space-md shadow-sm flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-wrap items-center gap-1.5" id="cat-tabs">
             <button data-cat="all" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-primary text-on-primary">Semua Berkas (<span id="cnt-total">0</span>)</button>
             <button data-cat="spi" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-container-low text-on-surface-variant hover:bg-surface-container">Indeks SPI / SSI (<span id="cnt-spi">0</span>)</button>
             <button data-cat="pdf" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-container-low text-on-surface-variant hover:bg-surface-container">Laporan Audit PDF (<span id="cnt-pdf">0</span>)</button>
+            <button data-cat="pptx" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-container-low text-on-surface-variant hover:bg-surface-container">Presentasi PPTX (<span id="cnt-pptx">0</span>)</button>
             <button data-cat="xlsx" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-container-low text-on-surface-variant hover:bg-surface-container">Matriks Excel XLSX (<span id="cnt-xlsx">0</span>)</button>
-            <button data-cat="png" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-container-low text-on-surface-variant hover:bg-surface-container">Grafik Visualisasi PNG (<span id="cnt-png">0</span>)</button>
+            <button data-cat="png" class="cat-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-surface-container-low text-on-surface-variant hover:bg-surface-container">Grafik &amp; Peta PNG (<span id="cnt-png">0</span>)</button>
           </div>
           <div class="flex items-center gap-2">
             <div class="relative">
@@ -233,14 +245,92 @@
         });
       }
 
+      async function loadProcesses() {
+        const box = document.getElementById("hujan-processes-list");
+        try {
+          const res = await HidroApp.apiRequest("/api/files/hujan-processes");
+          const list = res.processes || [];
+          if (!list.length) {
+            box.innerHTML = `<div class="py-4 text-on-surface-variant">Belum ada proses analisis curah hujan.</div>`;
+            return;
+          }
+          box.innerHTML = list.map((p) => {
+            const legacyTag = p.format_lama ? `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-[11px] font-semibold">format lama</span>` : "";
+            const skorTxt = p.skor && p.skor.skor_total !== undefined ? `Skor ${p.skor.skor_total}/100 (${p.skor.kategori || "-"})` : "";
+            const pdfBtn = p.pdf_rel ? `<a href="/api/files/download?scope=hujan&path=${encodeURIComponent(p.pdf_rel)}" class="px-2.5 py-1.5 rounded-lg bg-secondary text-on-secondary text-xs font-semibold hover:bg-primary">Unduh PDF</a>` : "";
+            const pptBtn = p.ppt_rel
+              ? `<a href="/api/files/download?scope=hujan&path=${encodeURIComponent(p.ppt_rel)}" class="px-2.5 py-1.5 rounded-lg bg-tertiary-fixed text-on-tertiary-fixed text-xs font-semibold hover:bg-tertiary-fixed-dim">Unduh PPT</a>`
+              : `<button data-folder="${HidroApp.escapeHtml(p.folder)}" class="btn-build-ppt px-2.5 py-1.5 rounded-lg bg-tertiary-fixed/60 hover:bg-tertiary-fixed text-on-tertiary-fixed text-xs font-semibold">Buat PPT dari hasil ini</button>`;
+            const delBtn = !p.format_lama
+              ? `<button data-folder="${HidroApp.escapeHtml(p.folder)}" data-name="${HidroApp.escapeHtml(p.nama_proses)}" class="btn-del-proc px-2.5 py-1.5 rounded-lg bg-error-container/50 hover:bg-error-container text-error text-xs font-semibold">Hapus</button>`
+              : "";
+            return `
+              <div class="py-3 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-semibold text-on-surface">${HidroApp.escapeHtml(p.nama_proses)}</span>
+                    ${legacyTag}
+                    <span class="font-code-sm text-xs text-primary">${skorTxt}</span>
+                  </div>
+                  <div class="font-code-sm text-xs text-on-surface-variant">Pos Utama: ${HidroApp.escapeHtml(p.pos_utama)} • ${HidroApp.escapeHtml(p.rentang)} • ${HidroApp.escapeHtml(p.created_at)}</div>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button onclick="HidroApp.openFolder('hujan','${HidroApp.escapeHtml(p.folder)}')" class="px-2.5 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-primary text-xs font-semibold">Buka Folder</button>
+                  ${pdfBtn}
+                  ${pptBtn}
+                  ${delBtn}
+                </div>
+              </div>
+            `;
+          }).join("");
+
+          box.querySelectorAll(".btn-build-ppt").forEach((b) => {
+            b.addEventListener("click", async () => {
+              b.disabled = true;
+              b.textContent = "Membuat PPT...";
+              try {
+                const r = await HidroApp.apiRequest("/api/files/hujan-process/build-ppt", {
+                  method: "POST",
+                  body: JSON.stringify({ folder: b.dataset.folder }),
+                });
+                HidroApp.showToast(`PPT selesai (${r.n_slides} slide).`, "success");
+                loadProcesses();
+                loadFiles();
+              } catch (err) {
+                HidroApp.showToast(err.message, "error");
+                b.disabled = false;
+                b.textContent = "Buat PPT dari hasil ini";
+              }
+            });
+          });
+
+          box.querySelectorAll(".btn-del-proc").forEach((b) => {
+            b.addEventListener("click", async () => {
+              if (!confirm(`Hapus seluruh folder proses '${b.dataset.name}'?`)) return;
+              try {
+                await HidroApp.apiRequest(`/api/files/hujan-process?folder=${encodeURIComponent(b.dataset.folder)}`, { method: "DELETE" });
+                HidroApp.showToast(`Proses '${b.dataset.name}' dihapus.`, "success");
+                loadProcesses();
+                loadFiles();
+              } catch (err) {
+                HidroApp.showToast(err.message, "error");
+              }
+            });
+          });
+        } catch (err) {
+          box.innerHTML = `<div class="py-4 text-error">${HidroApp.escapeHtml(err.message)}</div>`;
+        }
+      }
+
       async function loadFiles() {
         try {
           const res = await HidroApp.apiRequest("/api/files");
           allFiles = res.files || [];
-          const c = res.counts || { total: 0, spi: 0, pdf: 0, xlsx: 0, png: 0 };
+          const c = res.counts || { total: 0, spi: 0, pdf: 0, pptx: 0, xlsx: 0, png: 0 };
           document.getElementById("cnt-total").textContent = c.total;
           document.getElementById("cnt-spi").textContent = c.spi;
           document.getElementById("cnt-pdf").textContent = c.pdf;
+          document.getElementById("cnt-pptx").textContent = c.pptx || 0;
           document.getElementById("cnt-xlsx").textContent = c.xlsx;
           document.getElementById("cnt-png").textContent = c.png;
           document.getElementById("sidebar-total").textContent = `Total tersimpan: ${c.total} berkas`;
@@ -250,6 +340,7 @@
         }
       }
 
+      loadProcesses();
       loadFiles();
     })();
   </script>

@@ -1,0 +1,268 @@
+{
+  "D:\\6. Projek automation BHLK\\dataset\\wflow akhir nov 26.xlsx|1795999353121918400|577621976": {
+    "filename": "wflow akhir nov 26.xlsx",
+    "details_ready": true,
+    "sheets": [
+      {
+        "name": "jawa",
+        "valid": true,
+        "reason": "",
+        "n_das": 493,
+        "n_rows": 9435,
+        "start_date": "2001-01-01",
+        "end_date": "2026-10-31",
+        "est_complete_months": 310
+      },
+      {
+        "name": "sumatera",
+        "valid": true,
+        "reason": "",
+        "n_das": 1444,
+        "n_rows": 9436,
+        "start_date": "2000-12-31",
+        "end_date": "2026-10-31",
+        "est_complete_months": 310
+      },
+      {
+        "name": "bali",
+        "valid": true,
+        "reason": "",
+        "n_das": 841,
+        "n_rows": 9436,
+        "start_date": "2000-12-31",
+        "end_date": "2026-10-31",
+        "est_complete_months": 310
+      },
+      {
+        "name": "kalimantan",
+        "valid": true,
+        "reason": "",
+        "n_das": 2123,
+        "n_rows": 9435,
+        "start_date": "2001-01-01",
+        "end_date": "2026-10-31",
+        "est_complete_months": 310
+      },
+      {
+        "name": "sulawesi",
+        "valid": true,
+        "reason": "",
+        "n_das": 1391,
+        "n_rows": 9436,
+        "start_date": "2000-12-31",
+        "end_date": "2026-10-31",
+        "est_complete_months": 310
+      },
+      {
+        "name": "maluku",
+        "valid": true,
+        "reason": "",
+        "n_das": 850,
+        "n_rows": 9436,
+        "start_date": "2000-12-31",
+        "end_date": "2026-10-31",
+        "est_complete_months": 310
+      },
+      {
+        "name": "papua",
+        "valid": true,
+        "reason": "",
+        "n_das": 2450,
+        "n_rows": 9436,
+        "start_date": "2000-12-31",
+        "end_date": "2026-10-31",
+        "est_complete_months": 310
+      }
+    ]
+  },
+  "D:\\6. Projek automation BHLK\\dataset\\_uji_multisheet.xlsx|1796001263531204400|32289": {
+    "filename": "_uji_multisheet.xlsx",
+    "details_ready": true,
+    "sheets": [
+      {
+        "name": "pulau_a",
+        "valid": true,
+        "reason": "",
+        "n_das": 3,
+        "n_rows": 731,
+        "start_date": "2020-01-01",
+        "end_date": "2021-12-31",
+        "est_complete_months": 24
+      },
+      {
+        "name": "pulau_b",
+        "valid": true,
+        "reason": "",
+        "n_das": 3,
+        "n_rows": 760,
+        "start_date": "2020-06-01",
+        "end_date": "2022-06-30",
+        "est_complete_months": 25
+      },
+      {
+        "name": "catatan_kosong",
+        "valid": false,
+        "reason": "Jumlah baris kurang dari 6 (tidak memiliki header 5 baris + data).",
+        "n_das": 0,
+        "n_rows": 0,
+        "start_date": null,
+        "end_date": null,
+        "est_complete_months": 0
+      }
+    ]
+  },
+  "D:\\6. Projek automation BHLK\\dataset\\jawa.xlsx|1795682636078226100|31742719": {
+    "filename": "jawa.xlsx",
+    "details_ready": true,
+    "sheets": [
+      {
+        "name": "jawa",
+        "valid": true,
+        "reason": "",
+        "n_das": 493,
+        "n_rows": 9414,
+        "start_date": "2001-01-01",
+        "end_date": "2026-10-10",
+        "est_complete_months": 309
+      }
+    ]
+  },
+  "D:\\6. Projek automation BHLK\\dataset\\_uji_multisheet.xlsx|1796001642102448700|32289": {
+    "filename": "_uji_multisheet.xlsx",
+    "details_ready": true,
+    "sheets": [
+      {
+        "name": "pulau_a",
+        "valid": true,
+        "reason": "",
+        "n_das": 3,
+        "n_rows": 731,
+        "start_date": "2020-01-01",
+        "end_date": "2021-12-31",
+        "est_complete_months": 24
+      },
+      {
+        "name": "pulau_b",
+        "valid": true,
+        "reason": "",
+        "n_das": 3,
+        "n_rows": 760,
+        "start_date": "2020-06-01",
+        "end_date": "2022-06-30",
+        "est_complete_months": 25
+      },
+      {
+        "name": "catatan_kosong",
+        "valid": false,
+        "reason": "Jumlah baris kurang dari 6 (tidak memiliki header 5 baris + data).",
+        "n_das": 0,
+        "n_rows": 0,
+        "start_date": null,
+        "end_date": null,
+        "est_complete_months": 0
+      }
+    ]
+  },
+  "D:\\6. Projek automation BHLK\\dataset\\_uji_modeb_sheets.xlsx|1796011049807370800|25596": {
+    "filename": "_uji_modeb_sheets.xlsx",
+    "details_ready": false,
+    "sheets": [
+      {
+        "name": "jawa_tes",
+        "valid": true,
+        "reason": "",
+        "n_das": 2,
+        "n_rows": 731,
+        "start_date": "2020-01-01",
+        "end_date": null,
+        "est_complete_months": 24
+      },
+      {
+        "name": "bali_tes",
+        "valid": true,
+        "reason": "",
+        "n_das": 2,
+        "n_rows": 731,
+        "start_date": "2020-01-01",
+        "end_date": null,
+        "est_complete_months": 24
+      }
+    ]
+  },
+  "D:\\6. Projek automation BHLK\\dataset\\wflow akhir nov 26.xlsx|1796010856500681900|576945798": {
+    "filename": "wflow akhir nov 26.xlsx",
+    "details_ready": true,
+    "sheets": [
+      {
+        "name": "jawa",
+        "valid": true,
+        "reason": "",
+        "n_das": 493,
+        "n_rows": 9435,
+        "start_date": "2001-01-01",
+        "end_date": "2026-10-31",
+        "est_complete_months": 310
+      },
+      {
+        "name": "sumatera",
+        "valid": true,
+        "reason": "",
+        "n_das": 1444,
+        "n_rows": 9436,
+        "start_date": "2000-12-31",
+        "end_date": "2026-10-31",
+        "est_complete_months": 310
+      },
+      {
+        "name": "bali",
+        "valid": true,
+        "reason": "",
+        "n_das": 841,
+        "n_rows": 9436,
+        "start_date": "2000-12-31",
+        "end_date": "2026-10-31",
+        "est_complete_months": 310
+      },
+      {
+        "name": "kalimantan",
+        "valid": true,
+        "reason": "",
+        "n_das": 2123,
+        "n_rows": 9435,
+        "start_date": "2001-01-01",
+        "end_date": "2026-10-31",
+        "est_complete_months": 310
+      },
+      {
+        "name": "sulawesi",
+        "valid": true,
+        "reason": "",
+        "n_das": 1391,
+        "n_rows": 9436,
+        "start_date": "2000-12-31",
+        "end_date": "2026-10-31",
+        "est_complete_months": 310
+      },
+      {
+        "name": "maluku",
+        "valid": true,
+        "reason": "",
+        "n_das": 850,
+        "n_rows": 9436,
+        "start_date": "2000-12-31",
+        "end_date": "2026-10-31",
+        "est_complete_months": 310
+      },
+      {
+        "name": "papua",
+        "valid": true,
+        "reason": "",
+        "n_das": 2450,
+        "n_rows": 9436,
+        "start_date": "2000-12-31",
+        "end_date": "2026-10-31",
+        "est_complete_months": 310
+      }
+    ]
+  }
+}

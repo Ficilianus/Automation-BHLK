@@ -36,6 +36,57 @@ SERVER_PORT = 8000
 
 # Regex karakter ilegal nama file di Windows
 ILLEGAL_FILENAME_RE = re.compile(r'[\\/:*?"<>|]')
+WINDOWS_RESERVED_NAMES = {
+    "CON", "PRN", "AUX", "NUL",
+    *(f"COM{i}" for i in range(1, 10)),
+    *(f"LPT{i}" for i in range(1, 10)),
+}
+
+
+def validate_process_name(raw_name: str) -> tuple[str, str]:
+    """
+    Memvalidasi 'Nama Proses Analisis' sesuai aturan Windows & keamanan lokal.
+    Mengembalikan (nama_tampilan_asli, nama_folder_aman_dengan_underscore).
+    """
+    display = (raw_name or "").strip()
+    if not display:
+        raise ValueError("Nama Proses Analisis wajib diisi dan tidak boleh kosong.")
+    if len(display) > 60:
+        raise ValueError("Nama Proses Analisis maksimal 60 karakter.")
+    if display.endswith(".") or display.startswith("."):
+        raise ValueError("Nama Proses Analisis tidak boleh diawali atau diakhiri titik.")
+    if ILLEGAL_FILENAME_RE.search(display) or ".." in display:
+        raise ValueError('Nama Proses Analisis mengandung karakter ilegal (\\ / : * ? " < > |) atau "..".')
+
+    folder_name = re.sub(r"\s+", "_", display).strip(".")
+    if not folder_name:
+        raise ValueError("Nama Proses Analisis tidak valid.")
+    if folder_name.upper() in WINDOWS_RESERVED_NAMES:
+        raise ValueError(f"Nama '{folder_name}' dicadangkan oleh Windows. Gunakan nama lain.")
+    return display, folder_name
+
+
+def resolve_process_output_dir(folder_name: str, conflict_mode: str = "version") -> Path:
+    """
+    Menentukan folder tujuan di dalam `hasil/<nama_proses>/`.
+    Jika sudah ada: 'version' membuat _2, _3, ...; 'overwrite' menimpa folder tersebut.
+    """
+    HASIL_HUJAN_DIR.mkdir(parents=True, exist_ok=True)
+    candidate = (HASIL_HUJAN_DIR / folder_name).resolve()
+    try:
+        candidate.relative_to(HASIL_HUJAN_DIR.resolve())
+    except ValueError as exc:
+        raise PermissionError("Path proses berada di luar folder hasil/.") from exc
+
+    if not candidate.exists() or conflict_mode == "overwrite":
+        return candidate
+
+    idx = 2
+    while True:
+        alt = (HASIL_HUJAN_DIR / f"{folder_name}_{idx}").resolve()
+        if not alt.exists():
+            return alt
+        idx += 1
 
 
 def ensure_directories() -> None:

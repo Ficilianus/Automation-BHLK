@@ -83,19 +83,31 @@
 
     <main class="relative pt-16 bg-surface">
       <div class="w-full p-space-xl min-h-[calc(100vh-4rem)] flex flex-col gap-space-lg">
-        <!-- Header -->
-        <div class="flex flex-wrap items-end justify-between gap-space-md">
+        <!-- Header & Stepper 5 Langkah -->
+        <div class="flex flex-col gap-3">
           <div>
             <div class="flex items-center gap-space-xs font-label-sm text-label-sm text-secondary uppercase tracking-wider mb-1">
               <span class="material-symbols-outlined text-[15px]">verified</span>
-              <span>Otomasi Indeks Kekeringan Hidrologi</span>
+              <span>Otomasi Indeks Kekeringan Hidrologi (Multi-Pulau)</span>
             </div>
             <h1 class="font-headline-xl text-headline-xl text-primary font-bold tracking-tight">Analisis SPI / SSI (Standardized Precipitation Index)</h1>
-            <p class="font-body-md text-body-md text-on-surface-variant mt-1">Konfigurasi 4 langkah untuk menghitung nilai SPI/SSI seluruh DAS ke folder <code class="font-code-sm bg-surface-container px-1.5 py-0.5 rounded">data SOS/</code>.</p>
+            <p class="font-body-md text-body-md text-on-surface-variant mt-1">Mendukung dataset 1-sheet maupun multi-sheet (per pulau) ke folder <code class="font-code-sm bg-surface-container px-1.5 py-0.5 rounded">data SOS/</code>.</p>
+          </div>
+          <!-- 5-Step Indicator -->
+          <div class="flex flex-wrap items-center gap-2 bg-surface-container-lowest p-3 rounded-xl shadow-sm text-xs font-semibold">
+            <span class="px-2.5 py-1 rounded-lg bg-primary text-on-primary">1. Dataset</span>
+            <span class="text-outline">→</span>
+            <span class="px-2.5 py-1 rounded-lg bg-secondary-fixed text-primary">2. Pulau / Sheet</span>
+            <span class="text-outline">→</span>
+            <span class="px-2.5 py-1 rounded-lg bg-secondary-fixed text-primary">3. Metode</span>
+            <span class="text-outline">→</span>
+            <span class="px-2.5 py-1 rounded-lg bg-secondary-fixed text-primary">4. Nama Output &amp; Opsi</span>
+            <span class="text-outline">→</span>
+            <span class="px-2.5 py-1 rounded-lg bg-tertiary-fixed text-on-tertiary-fixed">5. Ringkasan &amp; Mulai</span>
           </div>
         </div>
 
-        <!-- Live Process Monitor (Muncul saat proses berjalan / selesai / error, atau saat refresh) -->
+        <!-- Live Process Monitor -->
         <section id="spi-process-panel" class="hidden bg-surface-container-lowest rounded-2xl shadow-lg p-space-xl flex flex-col gap-space-md relative overflow-hidden">
           <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-secondary via-tertiary-container to-secondary"></div>
           <div class="flex flex-wrap items-center justify-between gap-4">
@@ -125,12 +137,12 @@
 
           <div id="proc-stages" class="grid grid-cols-1 md:grid-cols-3 gap-2"></div>
 
-          <div id="proc-logs" class="bg-primary text-surface-variant font-code-sm p-space-md rounded-xl h-40 overflow-y-auto flex flex-col gap-1"></div>
+          <div id="proc-logs" class="bg-primary text-surface-variant font-code-sm p-space-md rounded-xl h-44 overflow-y-auto flex flex-col gap-1"></div>
 
           <div id="proc-done" class="hidden bg-surface-container-low p-4 rounded-xl flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-3">
+            <div class="flex items-start gap-3 flex-1 min-w-[260px]">
               <span class="material-symbols-outlined text-secondary text-[28px]">task_alt</span>
-              <div>
+              <div class="flex-1">
                 <div class="font-headline-md font-bold text-primary">Analisis SPI / SSI Selesai!</div>
                 <div id="proc-done-text" class="font-body-sm text-on-surface-variant"></div>
               </div>
@@ -154,7 +166,7 @@
           </div>
         </section>
 
-        <!-- 4-Step Wizard Form -->
+        <!-- 5-Step Wizard -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-space-lg items-start">
           <div class="lg:col-span-8 flex flex-col gap-space-lg">
             <!-- Step 1: Pilih Dataset -->
@@ -164,12 +176,10 @@
                   <span class="w-7 h-7 rounded-full bg-primary text-on-primary text-xs font-bold flex items-center justify-center">1</span>
                   <h2 class="font-headline-md font-semibold text-on-surface">Pilih Dataset Deret Waktu</h2>
                 </div>
-                <div class="flex items-center gap-2">
-                  <button id="btn-refresh-ds" type="button" class="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-primary text-xs font-semibold">
-                    <span class="material-symbols-outlined text-[16px]">refresh</span>
-                    <span>Segarkan Folder dataset</span>
-                  </button>
-                </div>
+                <button id="btn-refresh-ds" type="button" class="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-surface-container-low hover:bg-surface-container text-primary text-xs font-semibold">
+                  <span class="material-symbols-outlined text-[16px]">refresh</span>
+                  <span>Segarkan Folder dataset</span>
+                </button>
               </div>
               <div id="dataset-list" class="flex flex-col gap-2">
                 <div class="text-sm text-on-surface-variant py-3">Memuat daftar dataset...</div>
@@ -183,10 +193,44 @@
               </div>
             </div>
 
-            <!-- Step 2: Pilih Metode -->
+            <!-- Step 2: Pilih Pulau / Sheet -->
+            <div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-space-md">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="w-7 h-7 rounded-full bg-primary text-on-primary text-xs font-bold flex items-center justify-center">2</span>
+                  <h2 class="font-headline-md font-semibold text-on-surface">Pilih Pulau / Sheet</h2>
+                </div>
+                <span id="sheet-counter" class="font-label-sm bg-surface-container text-primary px-3 py-1 rounded-full font-semibold">0 pulau dipilih</span>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2 bg-surface-container-low px-3 py-2 rounded-lg text-xs">
+                <label class="flex items-center gap-2 font-semibold text-primary cursor-pointer">
+                  <input id="cb-select-all-sheets" type="checkbox" class="accent-secondary" />
+                  <span>Pilih semua pulau yang valid</span>
+                </label>
+                <div class="flex items-center gap-3">
+                  <span id="sheet-scan-status" class="text-on-surface-variant hidden"></span>
+                  <button id="btn-clear-sheets" type="button" class="text-secondary hover:underline font-semibold">Kosongkan pilihan</button>
+                </div>
+              </div>
+
+              <div id="sheet-list" class="flex flex-col gap-2">
+                <div class="text-sm text-on-surface-variant py-2">Pilih dataset untuk memindai daftar sheet...</div>
+              </div>
+
+              <div id="sheet-empty-warn" class="hidden text-xs text-error font-semibold bg-error-container/30 px-3 py-2 rounded-lg">
+                Pilih minimal 1 pulau / sheet yang valid untuk melanjutkan.
+              </div>
+              <div id="sheet-size-warn" class="hidden text-xs text-on-tertiary-fixed bg-tertiary-fixed/50 px-3 py-2 rounded-lg flex items-center gap-2">
+                <span class="material-symbols-outlined text-[16px]">schedule</span>
+                <span id="sheet-size-warn-text"></span>
+              </div>
+            </div>
+
+            <!-- Step 3: Pilih Metode -->
             <div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-space-md">
               <div class="flex items-center gap-2">
-                <span class="w-7 h-7 rounded-full bg-primary text-on-primary text-xs font-bold flex items-center justify-center">2</span>
+                <span class="w-7 h-7 rounded-full bg-primary text-on-primary text-xs font-bold flex items-center justify-center">3</span>
                 <h2 class="font-headline-md font-semibold text-on-surface">Pilih Metode Perhitungan Distribusi</h2>
               </div>
               <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -209,17 +253,39 @@
               </div>
             </div>
 
-            <!-- Step 3: Output & Parameter Pendukung -->
+            <!-- Step 4: Nama Output, Mode Output & Opsi -->
             <div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-space-md">
               <div class="flex items-center gap-2">
-                <span class="w-7 h-7 rounded-full bg-primary text-on-primary text-xs font-bold flex items-center justify-center">3</span>
-                <h2 class="font-headline-md font-semibold text-on-surface">Nama Output &amp; Parameter Pendukung</h2>
+                <span class="w-7 h-7 rounded-full bg-primary text-on-primary text-xs font-bold flex items-center justify-center">4</span>
+                <h2 class="font-headline-md font-semibold text-on-surface">Nama Output &amp; Opsi</h2>
               </div>
+
+              <!-- Mode Output (Muncul hanya jika > 1 sheet dipilih) -->
+              <div id="output-mode-section" class="hidden flex-col gap-2">
+                <label class="font-label-md font-semibold text-on-surface">Mode Output Multi-Pulau</label>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <label id="card-mode-pisah" class="cursor-pointer rounded-xl p-3.5 bg-surface-container-low border-2 border-secondary flex flex-col gap-1">
+                    <div class="flex items-center justify-between">
+                      <span class="font-body-md font-bold text-primary">A. Pisah per pulau</span>
+                      <input type="radio" name="output_mode" value="pisah" checked class="accent-secondary" />
+                    </div>
+                    <p class="font-body-sm text-on-surface-variant">Satu file per pulau di subfolder <code class="font-code-sm">data SOS/&lt;nama&gt;/</code>. Lebih ringan &amp; aman jika salah satu pulau gagal.</p>
+                  </label>
+                  <label id="card-mode-gabung" class="cursor-pointer rounded-xl p-3.5 bg-surface-container-low border-2 border-transparent flex flex-col gap-1">
+                    <div class="flex items-center justify-between">
+                      <span class="font-body-md font-bold text-primary">B. Gabung jadi satu</span>
+                      <input type="radio" name="output_mode" value="gabung" class="accent-secondary" />
+                    </div>
+                    <p class="font-body-sm text-on-surface-variant">Satu file berisi beberapa sheet, masing-masing dinamai sesuai nama pulau/sheet dataset.</p>
+                  </label>
+                </div>
+              </div>
+
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div class="flex flex-col gap-1">
-                  <label class="font-label-md font-semibold text-on-surface">Nama File Hasil (tanpa .xlsx)</label>
-                  <input id="spi-output-name" type="text" value="hasil_spi_web" class="bg-surface-container-low px-3 py-2 rounded-lg font-body-md text-on-surface border border-outline-variant focus:outline-none focus:border-secondary" placeholder="contoh: hasil_493das_m2" />
-                  <span class="font-body-sm text-on-surface-variant">Disimpan otomatis ke folder <code class="font-code-sm">data SOS/</code></span>
+                  <label class="font-label-md font-semibold text-on-surface">Nama File / Folder Hasil (tanpa .xlsx)</label>
+                  <input id="spi-output-name" type="text" value="hasil_spi_web" class="bg-surface-container-low px-3 py-2 rounded-lg font-body-md text-on-surface border border-outline-variant focus:outline-none focus:border-secondary" placeholder="contoh: SPI_Nasional_2026" />
+                  <span class="font-body-sm text-on-surface-variant" id="spi-output-hint">Disimpan ke folder <code class="font-code-sm">data SOS/</code></span>
                 </div>
                 <div class="flex flex-col gap-1">
                   <label class="font-label-md font-semibold text-on-surface">Filter Kode DAS (Opsional)</label>
@@ -227,40 +293,45 @@
                   <span class="font-body-sm text-on-surface-variant">Berguna untuk uji cepat beberapa DAS saja</span>
                 </div>
               </div>
+
               <div class="flex flex-col gap-2 pt-2">
-                <label class="flex items-start gap-3 p-3 rounded-lg bg-surface-container-low cursor-pointer">
+                <label id="lbl-extra" class="flex items-start gap-3 p-3 rounded-lg bg-surface-container-low cursor-pointer">
                   <input id="spi-extra" type="checkbox" class="mt-1 accent-secondary" />
                   <div class="flex flex-col">
                     <span class="font-body-md font-semibold text-on-surface">Sertakan sheet data pendukung (--extra)</span>
-                    <span class="font-body-sm text-on-surface-variant" id="spi-extra-desc">Default (tidak dicentang): hanya 1 sheet 'SPI' (~1-2 MB, cepat). Jika dicentang: tambah sheet 'Kelas' (Metode 2), 'Data bulanan', dan 'jawa'.</span>
+                    <span class="font-body-sm text-on-surface-variant" id="spi-extra-desc">Default (tidak dicentang): hanya sheet 'SPI'. Jika dicentang di Mode Pisah: tambah 'Kelas' (Metode 2), 'Data bulanan', dan sheet harian.</span>
                   </div>
                 </label>
                 <label class="flex items-start gap-3 p-3 rounded-lg bg-surface-container-low cursor-pointer">
                   <input id="spi-incomplete" type="checkbox" class="mt-1 accent-secondary" />
                   <div class="flex flex-col">
                     <span class="font-body-md font-semibold text-on-surface">Sertakan bulan tidak lengkap</span>
-                    <span class="font-body-sm text-on-surface-variant">Normalnya bulan berjalan yang belum penuh hari kalendernya dikeluarkan agar tidak bias.</span>
+                    <span class="font-body-sm text-on-surface-variant">Evaluasi kelengkapan bulan dilakukan per pulau; centang jika ingin menyertakan bulan yang belum penuh harinya.</span>
                   </div>
                 </label>
               </div>
             </div>
           </div>
 
-          <!-- Step 4: Ringkasan & Eksekusi -->
+          <!-- Step 5: Ringkasan & Eksekusi -->
           <div class="lg:col-span-4 flex flex-col gap-space-md sticky top-24">
             <div class="bg-surface-container-lowest rounded-xl p-space-lg shadow-sm flex flex-col gap-space-md">
               <div class="flex items-center gap-2">
-                <span class="w-7 h-7 rounded-full bg-primary text-on-primary text-xs font-bold flex items-center justify-center">4</span>
-                <h2 class="font-headline-md font-semibold text-on-surface">Ringkasan Konfigurasi &amp; Eksekusi</h2>
+                <span class="w-7 h-7 rounded-full bg-primary text-on-primary text-xs font-bold flex items-center justify-center">5</span>
+                <h2 class="font-headline-md font-semibold text-on-surface">Ringkasan Konfigurasi &amp; Mulai</h2>
               </div>
               <div class="bg-surface-container-low rounded-lg p-space-md flex flex-col gap-2 text-sm">
-                <div class="flex justify-between gap-2"><span class="text-on-surface-variant">Dataset:</span><strong id="sum-ds" class="text-primary font-code-sm">-</strong></div>
+                <div class="flex justify-between gap-2"><span class="text-on-surface-variant">Dataset:</span><strong id="sum-ds" class="text-primary font-code-sm truncate">-</strong></div>
+                <div class="flex justify-between gap-2"><span class="text-on-surface-variant">Pulau / Sheet:</span><strong id="sum-sheets" class="text-primary text-right">-</strong></div>
+                <div class="flex justify-between gap-2"><span class="text-on-surface-variant">Total DAS:</span><strong id="sum-das" class="text-primary font-code-sm">0 DAS</strong></div>
+                <div class="flex justify-between gap-2"><span class="text-on-surface-variant">Perkiraan Waktu:</span><strong id="sum-est" class="text-secondary font-code-sm">-</strong></div>
                 <div class="flex justify-between gap-2"><span class="text-on-surface-variant">Metode:</span><strong id="sum-method" class="text-primary">Metode 2 (Mentor)</strong></div>
-                <div class="flex justify-between gap-2"><span class="text-on-surface-variant">File Output:</span><strong id="sum-output" class="text-primary font-code-sm">hasil_spi_web.xlsx</strong></div>
-                <div class="flex justify-between gap-2"><span class="text-on-surface-variant">Sheet Pendukung:</span><strong id="sum-extra" class="text-primary">Tidak (Hanya SPI)</strong></div>
+                <div class="flex justify-between gap-2"><span class="text-on-surface-variant">Mode Output:</span><strong id="sum-mode" class="text-primary">Tunggal</strong></div>
+                <div class="flex justify-between gap-2"><span class="text-on-surface-variant">Target Output:</span><strong id="sum-output" class="text-primary font-code-sm truncate">hasil_spi_web.xlsx</strong></div>
+                <div class="flex justify-between gap-2"><span class="text-on-surface-variant">Sheet Pendukung:</span><strong id="sum-extra" class="text-primary">Tidak</strong></div>
               </div>
               <div class="flex flex-col gap-2">
-                <button id="btn-run-spi" type="button" class="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-tertiary-fixed hover:bg-tertiary-fixed-dim text-on-tertiary-fixed font-label-md font-bold shadow-sm transition-colors">
+                <button id="btn-run-spi" type="button" class="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-tertiary-fixed hover:bg-tertiary-fixed-dim disabled:opacity-50 disabled:cursor-not-allowed text-on-tertiary-fixed font-label-md font-bold shadow-sm transition-colors">
                   <span class="material-symbols-outlined text-[20px]">bolt</span>
                   <span>Mulai Proses Analisis SPI / SSI</span>
                 </button>
@@ -279,6 +350,10 @@
   <script>
     (function () {
       let selectedFile = "";
+      let scannedSheets = [];
+      let selectedSheets = new Set();
+      let detailsPollTimer = null;
+      let jobRunning = false;
 
       document.getElementById("btn-open-sos").addEventListener("click", () => HidroApp.openFolder("spi"));
       document.getElementById("btn-close-preview").addEventListener("click", () => {
@@ -309,24 +384,169 @@
           onRetry: () => window.scrollTo({ top: 0, behavior: "smooth" }),
         },
         onStateChange: (job) => {
-          document.getElementById("btn-run-spi").disabled = job.status === "running";
+          jobRunning = job.status === "running";
+          updateRunButtonState();
         },
       });
 
+      function updateRunButtonState() {
+        const btn = document.getElementById("btn-run-spi");
+        btn.disabled = jobRunning || selectedSheets.size === 0;
+      }
+
+      function estimateTimeText(totalDas) {
+        if (!totalDas) return "-";
+        // Perkiraan konservatif ~0.04 detik per DAS (termasuk baca + hitung + tulis)
+        const sec = Math.max(2, Math.round(totalDas * 0.04));
+        return `~${HidroApp.formatDuration(sec)}`;
+      }
+
       function updateSummary() {
-        const method = document.querySelector('input[name="spi_method"]:checked')?.value || "2";
+        const validSheets = scannedSheets.filter((s) => s.valid);
+        const selValid = validSheets.filter((s) => selectedSheets.has(s.name));
+        const totalDas = selValid.reduce((acc, s) => acc + (s.n_das || 0), 0);
+        const nSel = selValid.length;
+
+        const method = Number(document.querySelector('input[name="spi_method"]:checked')?.value || "2");
+        const modeSec = document.getElementById("output-mode-section");
+        modeSec.classList.toggle("hidden", nSel <= 1);
+        modeSec.classList.toggle("flex", nSel > 1);
+
+        const outMode = nSel > 1 ? (document.querySelector('input[name="output_mode"]:checked')?.value || "pisah") : "single";
         const outName = (document.getElementById("spi-output-name").value || "").trim() || "hasil_spi_web";
-        const extra = document.getElementById("spi-extra").checked;
+
+        // Aturan --extra pada Mode B
+        const extraCb = document.getElementById("spi-extra");
+        const extraDesc = document.getElementById("spi-extra-desc");
+        const lblExtra = document.getElementById("lbl-extra");
+        if (outMode === "gabung" && method === 1) {
+          extraCb.checked = false;
+          extraCb.disabled = true;
+          lblExtra.classList.add("opacity-60", "cursor-not-allowed");
+          extraDesc.textContent = "Opsi --extra pada Metode 1 hanya tersedia di Mode Pisah per pulau.";
+        } else {
+          extraCb.disabled = false;
+          lblExtra.classList.remove("opacity-60", "cursor-not-allowed");
+          extraDesc.textContent =
+            outMode === "gabung"
+              ? "Pada Mode Gabung + Metode 2, opsi ini menyertakan sheet 'Kelas_<pulau>' untuk tiap pulau (mode hemat memori)."
+              : "Default (tidak dicentang): hanya sheet 'SPI'. Jika dicentang: tambah 'Kelas' (Metode 2), 'Data bulanan', dan sheet harian.";
+        }
+
+        document.getElementById("sheet-counter").textContent = `${nSel} dari ${validSheets.length} pulau dipilih - total ${totalDas.toLocaleString("id-ID")} DAS`;
+        document.getElementById("sheet-empty-warn").classList.toggle("hidden", nSel > 0 || validSheets.length === 0);
+
+        const warnBox = document.getElementById("sheet-size-warn");
+        if (totalDas >= 1500) {
+          warnBox.classList.remove("hidden");
+          document.getElementById("sheet-size-warn-text").textContent = `Jumlah DAS besar (${totalDas.toLocaleString("id-ID")} DAS). Perkiraan waktu proses: ${estimateTimeText(totalDas)}.`;
+        } else {
+          warnBox.classList.add("hidden");
+        }
+
+        const cbAll = document.getElementById("cb-select-all-sheets");
+        cbAll.checked = validSheets.length > 0 && nSel === validSheets.length;
+        cbAll.indeterminate = nSel > 0 && nSel < validSheets.length;
 
         document.getElementById("sum-ds").textContent = selectedFile || "-";
-        document.getElementById("sum-method").textContent = method === "2" ? "Metode 2 (Mentor)" : "Metode 1 (Template)";
-        document.getElementById("sum-output").textContent = outName.endsWith(".xlsx") ? outName : `${outName}.xlsx`;
-        document.getElementById("sum-extra").textContent = extra ? "Ya (Dengan Pendukung)" : "Tidak (Hanya SPI)";
+        document.getElementById("sum-sheets").textContent = nSel ? selValid.map((s) => s.name).join(", ") : "Belum dipilih";
+        document.getElementById("sum-das").textContent = `${totalDas.toLocaleString("id-ID")} DAS`;
+        document.getElementById("sum-est").textContent = estimateTimeText(totalDas);
+        document.getElementById("sum-method").textContent = method === 2 ? "Metode 2 (Mentor)" : "Metode 1 (Template)";
+        document.getElementById("sum-mode").textContent = nSel <= 1 ? "Tunggal (1 file)" : outMode === "pisah" ? "A. Pisah per pulau" : "B. Gabung jadi satu (multi-sheet)";
+        document.getElementById("sum-output").textContent = nSel > 1 && outMode === "pisah" ? `data SOS/${outName}/` : `data SOS/${outName}.xlsx`;
+        document.getElementById("spi-output-hint").innerHTML = nSel > 1 && outMode === "pisah"
+          ? `Disimpan ke subfolder <code class="font-code-sm">data SOS/${HidroApp.escapeHtml(outName)}/</code>`
+          : `Disimpan ke <code class="font-code-sm">data SOS/${HidroApp.escapeHtml(outName)}.xlsx</code>`;
+        document.getElementById("sum-extra").textContent = extraCb.checked ? "Ya" : "Tidak";
 
-        document.getElementById("card-m2").classList.toggle("border-secondary", method === "2");
-        document.getElementById("card-m2").classList.toggle("border-transparent", method !== "2");
-        document.getElementById("card-m1").classList.toggle("border-secondary", method === "1");
-        document.getElementById("card-m1").classList.toggle("border-transparent", method !== "1");
+        document.getElementById("card-m2").classList.toggle("border-secondary", method === 2);
+        document.getElementById("card-m2").classList.toggle("border-transparent", method !== 2);
+        document.getElementById("card-m1").classList.toggle("border-secondary", method === 1);
+        document.getElementById("card-m1").classList.toggle("border-transparent", method !== 1);
+
+        document.getElementById("card-mode-pisah").classList.toggle("border-secondary", outMode === "pisah");
+        document.getElementById("card-mode-pisah").classList.toggle("border-transparent", outMode !== "pisah");
+        document.getElementById("card-mode-gabung").classList.toggle("border-secondary", outMode === "gabung");
+        document.getElementById("card-mode-gabung").classList.toggle("border-transparent", outMode !== "gabung");
+
+        updateRunButtonState();
+      }
+
+      function renderSheetList() {
+        const box = document.getElementById("sheet-list");
+        if (!scannedSheets.length) {
+          box.innerHTML = `<div class="text-sm text-on-surface-variant py-2">Tidak ada sheet visible pada file ini.</div>`;
+          updateSummary();
+          return;
+        }
+        box.innerHTML = scannedSheets.map((s) => {
+          const checked = s.valid && selectedSheets.has(s.name);
+          const dateRange = s.valid
+            ? `${s.start_date || "?"} s/d ${s.end_date || "menghitung..."}`
+            : s.reason;
+          const metaText = s.valid
+            ? `${s.n_das.toLocaleString("id-ID")} DAS • ${dateRange} • ~${s.est_complete_months} bln`
+            : `Tidak valid: ${s.reason}`;
+          return `
+            <label class="flex items-center justify-between gap-3 p-3 rounded-lg border ${!s.valid ? "bg-surface-container/50 opacity-55 cursor-not-allowed border-transparent" : checked ? "bg-secondary-fixed/40 border-secondary cursor-pointer" : "bg-surface-container-low border-transparent cursor-pointer"}">
+              <div class="flex items-center gap-3 min-w-0">
+                <input type="checkbox" class="sheet-cb accent-secondary" value="${HidroApp.escapeHtml(s.name)}" ${checked ? "checked" : ""} ${!s.valid ? "disabled" : ""} />
+                <div class="min-w-0">
+                  <div class="font-body-md font-semibold text-on-surface">${HidroApp.escapeHtml(s.name)}</div>
+                  <div class="font-code-sm text-on-surface-variant truncate">${HidroApp.escapeHtml(metaText)}</div>
+                </div>
+              </div>
+              <span class="px-2 py-0.5 rounded text-[11px] font-semibold ${s.valid ? "bg-surface-container text-primary" : "bg-error-container text-on-error-container"}">
+                ${s.valid ? "Valid" : "Nonaktif"}
+              </span>
+            </label>
+          `;
+        }).join("");
+
+        box.querySelectorAll(".sheet-cb").forEach((cb) => {
+          cb.addEventListener("change", () => {
+            if (cb.checked) selectedSheets.add(cb.value);
+            else selectedSheets.delete(cb.value);
+            renderSheetList();
+          });
+        });
+        updateSummary();
+      }
+
+      async function loadSheetsForFile(filename, preserveSelection = false) {
+        if (detailsPollTimer) {
+          clearTimeout(detailsPollTimer);
+          detailsPollTimer = null;
+        }
+        const statusEl = document.getElementById("sheet-scan-status");
+        if (!preserveSelection) {
+          document.getElementById("sheet-list").innerHTML = `<div class="text-sm text-on-surface-variant py-2">Memindai sheet pada ${HidroApp.escapeHtml(filename)}...</div>`;
+        }
+        try {
+          const res = await HidroApp.apiRequest(`/api/spi/datasets/${encodeURIComponent(filename)}/sheets`);
+          if (selectedFile !== filename) return;
+          scannedSheets = res.sheets || [];
+          const validSheets = scannedSheets.filter((s) => s.valid);
+          if (!preserveSelection) {
+            selectedSheets = new Set();
+            // Jika hanya 1 sheet valid, otomatis centang (kompatibilitas dataset lama)
+            if (validSheets.length === 1) {
+              selectedSheets.add(validSheets[0].name);
+            }
+          }
+          renderSheetList();
+
+          if (!res.details_ready) {
+            statusEl.textContent = "Menghitung tanggal akhir di latar belakang...";
+            statusEl.classList.remove("hidden");
+            detailsPollTimer = setTimeout(() => loadSheetsForFile(filename, true), 2000);
+          } else {
+            statusEl.classList.add("hidden");
+          }
+        } catch (err) {
+          document.getElementById("sheet-list").innerHTML = `<div class="text-sm text-error">${HidroApp.escapeHtml(err.message)}</div>`;
+        }
       }
 
       async function loadDatasets() {
@@ -338,9 +558,9 @@
             box.innerHTML = `<div class="text-sm text-error py-2">Tidak ada file .xlsx atau .csv di folder dataset/.</div>`;
             return;
           }
-          if (!selectedFile || !list.some((d) => d.name === selectedFile)) {
-            selectedFile = list[0].name;
-          }
+          const changed = !selectedFile || !list.some((d) => d.name === selectedFile);
+          if (changed) selectedFile = list[0].name;
+
           box.innerHTML = list.map((d) => `
             <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg border ${d.name === selectedFile ? "bg-secondary-fixed/40 border-secondary" : "bg-surface-container-low border-transparent"} cursor-pointer ds-item" data-name="${HidroApp.escapeHtml(d.name)}">
               <div class="flex items-center gap-3">
@@ -359,7 +579,7 @@
               if (e.target.closest(".btn-preview")) return;
               selectedFile = el.dataset.name;
               loadDatasets();
-              updateSummary();
+              loadSheetsForFile(selectedFile, false);
             });
           });
           box.querySelectorAll(".btn-preview").forEach((btn) => {
@@ -377,19 +597,35 @@
               }
             });
           });
-          updateSummary();
+
+          if (changed) {
+            loadSheetsForFile(selectedFile, false);
+          }
         } catch (err) {
           box.innerHTML = `<div class="text-sm text-error">${HidroApp.escapeHtml(err.message)}</div>`;
         }
       }
 
-      document.getElementById("btn-refresh-ds").addEventListener("click", loadDatasets);
+      document.getElementById("cb-select-all-sheets").addEventListener("change", (e) => {
+        const validSheets = scannedSheets.filter((s) => s.valid);
+        selectedSheets = e.target.checked ? new Set(validSheets.map((s) => s.name)) : new Set();
+        renderSheetList();
+      });
+
+      document.getElementById("btn-clear-sheets").addEventListener("click", () => {
+        selectedSheets = new Set();
+        renderSheetList();
+      });
+
+      document.getElementById("btn-refresh-ds").addEventListener("click", () => loadDatasets());
       document.querySelectorAll('input[name="spi_method"]').forEach((r) => r.addEventListener("change", updateSummary));
+      document.querySelectorAll('input[name="output_mode"]').forEach((r) => r.addEventListener("change", updateSummary));
       document.getElementById("spi-output-name").addEventListener("input", updateSummary);
       document.getElementById("spi-extra").addEventListener("change", updateSummary);
 
       document.getElementById("btn-reset-spi").addEventListener("click", () => {
         document.querySelector('input[name="spi_method"][value="2"]').checked = true;
+        document.querySelector('input[name="output_mode"][value="pisah"]').checked = true;
         document.getElementById("spi-output-name").value = "hasil_spi_web";
         document.getElementById("spi-das-filter").value = "";
         document.getElementById("spi-extra").checked = false;
@@ -398,14 +634,32 @@
       });
 
       document.getElementById("btn-run-spi").addEventListener("click", async () => {
-        if (!selectedFile) {
-          HidroApp.showToast("Pilih file dataset terlebih dahulu.", "warn");
+        if (!selectedFile || selectedSheets.size === 0) {
+          HidroApp.showToast("Pilih dataset dan minimal 1 pulau terlebih dahulu.", "warn");
           return;
         }
+        const sheetsArr = scannedSheets.filter((s) => s.valid && selectedSheets.has(s.name)).map((s) => s.name);
+        const outName = document.getElementById("spi-output-name").value;
+        const outMode = sheetsArr.length > 1 ? (document.querySelector('input[name="output_mode"]:checked')?.value || "pisah") : "pisah";
+
+        try {
+          const chk = await HidroApp.apiRequest(
+            `/api/spi/check-output?output_name=${encodeURIComponent(outName)}&output_mode=${encodeURIComponent(outMode)}&n_sheets=${sheetsArr.length}`
+          );
+          if (chk.exists) {
+            if (!confirm(`Target '${chk.target}' sudah ada. Timpa hasil sebelumnya?`)) return;
+          }
+        } catch (err) {
+          HidroApp.showToast(err.message, "error");
+          return;
+        }
+
         const payload = {
           filename: selectedFile,
           method: Number(document.querySelector('input[name="spi_method"]:checked').value),
-          output_name: document.getElementById("spi-output-name").value,
+          output_name: outName,
+          sheets: sheetsArr,
+          output_mode: outMode,
           include_extra: document.getElementById("spi-extra").checked,
           include_incomplete: document.getElementById("spi-incomplete").checked,
           das_filter: document.getElementById("spi-das-filter").value.trim() || null,

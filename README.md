@@ -95,11 +95,18 @@ Skrip akan menyiapkan `.venv`, menginstal `requirements.txt` bila perlu, menjala
 ```bash
 pip install -r requirements.txt
 python code/main.py
+# Contoh multi-pulau via CLI:
+python code/main.py --file "wflow akhir nov 26.xlsx" --sheets jawa,bali --mode pisah --method 2 --output SPI_Test
 ```
+
+## Dukungan Dataset Multi-Sheet / Multi-Pulau (SPI/SSI)
+- Pada aplikasi web, langkah **Pilih Pulau / Sheet** memindai seluruh sheet secara 2-lapis (header instan + tanggal akhir di latar belakang dengan cache disk).
+- **Mode A (Pisah per pulau):** menghasilkan `<nama_output>_<pulau>.xlsx` di subfolder `data SOS/<nama_output>/`. Opsi `--extra` menyertakan sheet pendukung per pulau.
+- **Mode B (Gabung jadi satu):** menghasilkan satu file `data SOS/<nama_output>.xlsx` berisi gabungan union `(Year, Month)`. Bulan tidak lengkap tetap dievaluasi per pulau; sel di luar rentang tanggal pulau dibiarkan kosong. Jika terdapat kode DAS ganda lintas sheet, kolom diberi awalan nama sheet. Opsi `--extra` di Mode B hanya menyertakan sheet `Kelas` gabungan untuk Metode 2.
 
 ## Lokasi Hasil & Cara Menambah Dataset
 - **Hasil SPI / SSI:** tersimpan di folder `data SOS/` (`.xlsx`).
-- **Hasil Analisis Curah Hujan:** tersimpan di folder `hasil/` (`Laporan_Analisis_Hujan_*.pdf`, `hasil_analisis.xlsx`, `grafik/*.png`, dan data gabungan di `hasil/gabungan/`).
+- **Hasil Analisis Curah Hujan:** tersimpan per proses di folder `hasil/<nama_proses>/` dengan subfolder `laporan/` (PDF), `excel/` (`hasil_analisis.xlsx` + sheet `Koordinat & Jarak`), `grafik/` (PNG + scatter jarak vs korelasi), `presentasi/` (`<nama_proses>.pptx`), `peta/` (`peta_posisi_pos.png`, `matriks_jarak.png`), `data/`, dan `metadata.json`. Data gabungan awal tersimpan di `hasil/gabungan/` beserta file pendamping `<NamaPos>_koordinat.json`. Proses lama di root `hasil/` tetap dipertahankan dengan tanda `(format lama)`.
 - **Menambah Dataset SPI/SSI:** letakkan file `.xlsx` atau `.csv` ke folder `dataset/`, lalu klik **Segarkan** di halaman *Analisis SPI / SSI*.
 - **Menambah Dataset Curah Hujan:** letakkan file Excel mentah per pos hujan ke folder `dataset_hujan/`, lalu jalankan tab **Olah & Gabung Data** di halaman *Analisis Data Curah Hujan*.
 

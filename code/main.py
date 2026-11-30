@@ -19,8 +19,14 @@ CODE_DIR = Path(__file__).resolve().parent
 if str(CODE_DIR) not in sys.path:
     sys.path.insert(0, str(CODE_DIR))
 
-from builder import build_workbook
-from reader import find_template_file, list_dataset_files, read_dataset
+from builder import build_combined_workbook, build_workbook
+from metode import aggregate_monthly_all_das, compute_das_spi
+from reader import (
+    find_template_file,
+    list_dataset_files,
+    read_dataset,
+    scan_dataset_sheets_instant,
+)
 from validator import (
     check_libreoffice_recalc,
     inspect_spi_sheet,
@@ -143,11 +149,66 @@ def parse_args() -> argparse.Namespace:
         help="Sertakan bulan tidak lengkap (mis. untuk validasi regresi 310 bulan terhadap template).",
     )
     parser.add_argument(
+        "--sheets",
+        type=str,
+        default=None,
+        help="Daftar nama sheet/pulau dipisahkan koma, mis. jawa,bali (opsional).",
+    )
+    parser.add_argument(
+        "--mode",
+        choices=["pisah", "gabung"],
+        default=None,
+        help="Mode output multi-sheet: pisah (Mode A) atau gabung (Mode B).",
+    )
+    parser.add_argument(
         "--validate",
         action="store_true",
         help="Jalankan validasi sheet 'SPI' terhadap template / SciPy setelah selesai.",
     )
     return parser.parse_args()
+
+
+def _prompt_sheets(dataset_path: Path) -> List[str]:
+    """Meminta user memilih sheet/pulau bila dataset memiliki >1 sheet valid."""
+    scan = scan_dataset_sheets_instant(dataset_path)
+    valid_sheets = [s for s in scan["sheets"] if s.get("valid")]
+    if not valid_sheets:
+        raise ValueError(f"Tidak ditemukan sheet valid di '{dataset_path.name}'.")
+    if len(valid_sheets) == 1:
+        return [valid_sheets[0]["name"]]
+
+    print("\n=== PILIH PULAU / SHEET ===")
+    for idx, sh in enumerate(valid_sheets, start=1):
+        print(f"  [{idx}] {sh['name']} ({sh['n_das']} DAS, mulai {sh['start_date']})")
+    print(f"  [A] Pilih Semua ({len(valid_sheets)} pulau)")
+
+    while True:
+        raw = input("\nPilih nomor pulau (contoh: 1,3 atau ketik 'semua'): ").strip().lower()
+        if raw in ("semua", "all", "a"):
+            return [s["name"] for s in valid_sheets]
+        parts = [p.strip() for p in raw.split(",") if p.strip()]
+        if parts and all(p.isdigit() and 1 <= int(p) <= len(valid_sheets) for p in parts):
+            chosen = []
+            for p in parts:
+                name = valid_sheets[int(p) - 1]["name"]
+                if name not in chosen:
+                    chosen.append(name)
+            return chosen
+        print("Input tidak valid. Masukkan angka dipisah koma atau 'semua'.")
+
+
+def _prompt_output_mode() -> str:
+    """Meminta user memilih Mode A (pisah) atau Mode B (gabung) untuk multi-sheet."""
+    print("\n=== MODE OUTPUT MULTI-PULAU ===")
+    print("  [1] Pisah per pulau (satu file per pulau di subfolder data SOS/<nama>/)")
+    print("  [2] Gabung jadi satu (satu file SPI gabungan union Year/Month)")
+    while True:
+        raw = input("\nPilih mode output [1/2]: ").strip()
+        if raw == "1":
+            return "pisah"
+        if raw == "2":
+            return "gabung"
+        print("Input tidak valid. Masukkan 1 atau 2.")
 
 
 def main() -> int:
@@ -178,10 +239,20 @@ def main() -> int:
             return 1
         dataset_path = _prompt_dataset_file(files)
 
-    # 2. Pilih metode
+    # 2. Pilih pulau / sheet (jika >1 sheet valid)
+    if args.sheets:
+        selected_sheets = [s.strip() for s in args.sheets.split(",") if s.strip()]
+    elif args.output is not None:
+        scan = scan_dataset_sheets_instant(dataset_path)
+        valid_names = [s["name"] for s in scan["sheets"] if s.get("valid")]
+        selected_sheets = ["jawa"] if "jawa" in valid_names else (valid_names[:1] if valid_names else ["jawa"])
+    else:
+        selected_sheets = _prompt_sheets(dataset_path)
+
+    # 3. Pilih metode
     method = args.method if args.method is not None else _prompt_method()
 
-    # 3. Nama file hasil (disimpan ke DATA_SOS_DIR)
+    # 4. Nama file/folder hasil (disimpan ke DATA_SOS_DIR)
     if args.output:
         clean_name = args.output[:-5] if args.output.lower().endswith(".xlsx") else args.output
         if ILLEGAL_FILENAME_RE.search(clean_name):
@@ -191,8 +262,14 @@ def main() -> int:
         target_path = DATA_SOS_DIR / f"{clean_name}.xlsx"
     else:
         target_path = _prompt_target_path(DATA_SOS_DIR)
+        clean_name = target_path.stem
 
-    # 4. Opsi sheet pendukung
+    # 5. Mode output multi-pulau & opsi sheet pendukung
+    if len(selected_sheets) > 1:
+        output_mode = args.mode if args.mode else (_prompt_output_mode() if args.output is None else "pisah")
+    else:
+        output_mode = "pisah"
+
     include_extra = args.extra if args.output is not None else (_prompt_extra(method) or args.extra)
 
     selected_das: Optional[List[str]] = (
@@ -200,12 +277,81 @@ def main() -> int:
     )
 
     t0 = time.perf_counter()
-    print(f"\nMembaca dataset: {dataset_path.name} ...")
+
+    # Eksekusi Multi-Sheet (jika dipilih >1 pulau)
+    if len(selected_sheets) > 1:
+        if output_mode == "pisah":
+            out_dir = DATA_SOS_DIR / clean_name
+            out_dir.mkdir(parents=True, exist_ok=True)
+            print(f"\nMode A (Pisah per pulau): memproses {len(selected_sheets)} pulau ke '{out_dir}'...")
+            for idx_s, sh in enumerate(selected_sheets, start=1):
+                print(f"\n[{idx_s}/{len(selected_sheets)}] Membaca sheet '{sh}'...")
+                ds = read_dataset(dataset_path, selected_das=selected_das, sheet_name=sh)
+                for w in ds.date_warnings:
+                    print(f"[PERINGATAN TANGGAL - {sh}] {w}")
+                out_f = out_dir / f"{clean_name}_{sh}.xlsx"
+                pbar = tqdm(total=len(ds.das_codes), unit="DAS", ncols=80)
+                try:
+                    build_workbook(
+                        dataset=ds,
+                        output_path=out_f,
+                        method=method,
+                        include_incomplete=args.include_incomplete,
+                        include_extra=include_extra,
+                        progress_cb=lambda i, tot, c: pbar.update(1),
+                    )
+                finally:
+                    pbar.close()
+                print(f"  -> Tersimpan: {out_f.name}")
+            print(f"\nSelesai dalam {time.perf_counter() - t0:.2f} detik!")
+            return 0
+        else:
+            print(f"\nMode B (Gabung jadi satu): memproses {len(selected_sheets)} pulau ke '{target_path.name}'...")
+            entries = []
+            for idx_s, sh in enumerate(selected_sheets, start=1):
+                print(f"[{idx_s}/{len(selected_sheets)}] Membaca & menghitung '{sh}'...")
+                ds = read_dataset(dataset_path, selected_das=selected_das, sheet_name=sh)
+                for w in ds.date_warnings:
+                    print(f"[PERINGATAN TANGGAL - {sh}] {w}")
+                t_months = (
+                    sorted({(d.year, d.month) for d in ds.dates})
+                    if args.include_incomplete
+                    else list(ds.complete_months)
+                )
+                mon_all = aggregate_monthly_all_das(ds.dates, ds.values, t_months)
+                res_list = [
+                    compute_das_spi(code, t_months, mon_all[:, j], method=method, limit=0.0)
+                    for j, code in enumerate(ds.das_codes)
+                ]
+                entries.append(
+                    {
+                        "sheet_name": sh,
+                        "target_months": t_months,
+                        "das_codes": ds.das_codes,
+                        "results": res_list,
+                    }
+                )
+            comb = build_combined_workbook(
+                output_path=target_path,
+                sheet_entries=entries,
+                method=method,
+                include_extra=(include_extra and method == 2),
+            )
+            for dw in comb.get("duplicate_warnings", []):
+                print(f"[DUPLIKAT] {dw}")
+            print(f"\nSelesai dalam {time.perf_counter() - t0:.2f} detik! ({comb['n_months']} bulan x {comb['n_das']} DAS)")
+            return 0
+
+    # Eksekusi Tunggal (1 sheet)
+    single_sheet = selected_sheets[0]
+    print(f"\nMembaca dataset: {dataset_path.name} (sheet: {single_sheet}) ...")
     try:
-        dataset = read_dataset(dataset_path, selected_das=selected_das)
+        dataset = read_dataset(dataset_path, selected_das=selected_das, sheet_name=single_sheet)
     except Exception as exc:
         print(f"[ERROR] Gagal membaca dataset: {exc}")
         return 1
+    for w in dataset.date_warnings:
+        print(f"[PERINGATAN TANGGAL] {w}")
 
     print(f"Data terbaca: {len(dataset.dates)} hari, {len(dataset.das_codes)} DAS.")
     if dataset.missing_days_count > 0:

@@ -195,6 +195,13 @@ def gabung_file_dataset_mentah(
         worksheet.column_dimensions["C"].width = 20
         worksheet.freeze_panes = "A2"
 
+    # Simpan koordinat pos ke file pendamping <NamaPos>_koordinat.json
+    try:
+        from src.geo import simpan_sidecar_koordinat
+        simpan_sidecar_koordinat(output_file, file_path)
+    except Exception:
+        pass
+
     return output_file
 
 

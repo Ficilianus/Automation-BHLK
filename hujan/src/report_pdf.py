@@ -14,7 +14,7 @@ Sesuai Revisi PROMPT_PERBAIKAN_LAPORAN_HUJAN.md:
 import re
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 import pandas as pd
 import openpyxl
 from openpyxl.styles import PatternFill, Font, Alignment, Border, Side
@@ -179,7 +179,8 @@ def susun_laporan_pdf_lengkap(
     dmc_dict: Dict,
     df_rekap_uji: pd.DataFrame,
     kesimpulan_naratif: str,
-    grafik_paths: Dict[str, Path]
+    grafik_paths: Dict[str, Path],
+    geo_info: Optional[Dict[str, Any]] = None
 ):
     """Menyusun dokumen PDF resmi sesuai seluruh aturan perbaikan Bagian A dan Bagian B."""
 
@@ -480,6 +481,59 @@ def susun_laporan_pdf_lengkap(
         df_runs = pd.DataFrame(pola_run_list).head(n_show_r)
         story.append(df_ke_platypus_table(df_runs))
 
+    # =========================================================================
+    # BAB 8: LOKASI & JARAK ANTAR POS (KOORDINAT & PETA OFFLINE)
+    # =========================================================================
+    if geo_info:
+        story.append(PageBreak())
+        story.append(Paragraph("8. LOKASI & JARAK ANTAR POS HUJAN", h1_style))
+        story.append(HRFlowable(width="100%", thickness=1.2, color=colors.HexColor("#1A365D"), spaceAfter=6))
+
+        coords_list = geo_info.get("coords_list", [])
+        if coords_list:
+            story.append(Paragraph("<b>Tabel Koordinat Pos Hujan:</b>", h2_style))
+            df_coord = pd.DataFrame([
+                {
+                    "Pos Hujan": c.get("pos", "-"),
+                    "Teks Asli": c.get("teks_asli") or "-",
+                    "Lintang": f"{c['lat']:.6f}" if c.get("lat") is not None else "-",
+                    "Bujur": f"{c['lon']:.6f}" if c.get("lon") is not None else "-",
+                    "Status": c.get("status", "-"),
+                }
+                for c in coords_list
+            ])
+            story.append(df_ke_platypus_table(df_coord, col_widths=[3.4*cm, 5.2*cm, 2.6*cm, 2.6*cm, 3.6*cm]))
+            story.append(Spacer(1, 0.25 * cm))
+
+        jarak_utama = geo_info.get("jarak_ke_utama", {})
+        if jarak_utama:
+            metode_j = geo_info.get("metode", "Haversine (R = 6371.0088 km)")
+            story.append(Paragraph(sanitasi_teks(f"<b>Jarak Pos Utama ({pos_utama}) ke Pos Pembanding</b> (Metode: {metode_j}):"), h2_style))
+            df_ju = pd.DataFrame([
+                {"Pos Pembanding": k, "Jarak ke Pos Utama (km)": f"{v:.2f}"}
+                for k, v in sorted(jarak_utama.items(), key=lambda x: x[1])
+            ])
+            story.append(df_ke_platypus_table(df_ju, col_widths=[8.5*cm, 8.9*cm]))
+            terdekat = geo_info.get("terdekat")
+            terjauh = geo_info.get("terjauh")
+            if terdekat and terjauh:
+                story.append(Spacer(1, 0.15 * cm))
+                story.append(Paragraph(sanitasi_teks(
+                    f"Pos pembanding terdekat: {terdekat[0]} ({terdekat[1]:.2f} km). "
+                    f"Pos pembanding terjauh: {terjauh[0]} ({terjauh[1]:.2f} km)."
+                ), body_style))
+
+        for g_key, g_cap in (
+            ("peta_posisi_pos", "Gambar: Peta Sebaran & Jarak Pos Hujan"),
+            ("matriks_jarak", "Gambar: Matriks Jarak Antar Pos Hujan (km)"),
+            ("jarak_vs_korelasi", "Gambar: Hubungan Jarak vs Korelasi Spearman (Indikatif)"),
+        ):
+            g_path = geo_info.get("peta_paths", {}).get(g_key) or grafik_paths.get(g_key)
+            if g_path and Path(g_path).exists():
+                story.append(Spacer(1, 0.25 * cm))
+                story.append(Paragraph(f"<b>{g_cap}</b>", body_style))
+                story.append(Image(str(g_path), width=15.5 * cm, height=10.2 * cm, kind="proportional"))
+
     # Render PDF dengan NumberedCanvas
     doc.build(story, canvasmaker=lambda *args, **kwargs: NumberedCanvas(*args, instansi=instansi, **kwargs))
 
@@ -494,12 +548,24 @@ def simpan_hasil_ke_excel(
     df_spearman_pos: pd.DataFrame,
     df_ekstrem: pd.DataFrame,
     df_outliers: pd.DataFrame,
-    df_rekap_uji: pd.DataFrame
+    df_rekap_uji: pd.DataFrame,
+    geo_info: Optional[Dict[str, Any]] = None,
+    df_hhmb: Optional[pd.DataFrame] = None,
+    df_duplikat_bulanan_antar_pos: Optional[pd.DataFrame] = None,
 ):
     """
     B5: Menyimpan hasil ke Excel dengan sheet 'HHMT' berwarna sesuai PatternFill kode hex
     dan header dibekukan.
     """
+    df_sp_out = df_spearman_pos.copy()
+    if geo_info and geo_info.get("jarak_ke_utama") and "Pasangan Pos" in df_sp_out.columns:
+        j_map = geo_info["jarak_ke_utama"]
+        df_sp_out["Jarak ke Pos Utama (km)"] = df_sp_out["Pasangan Pos"].map(
+            lambda p: round(j_map[str(p).split(" vs ")[-1].strip()], 2)
+            if " vs " in str(p) and str(p).split(" vs ")[-1].strip() in j_map and j_map[str(p).split(" vs ")[-1].strip()] is not None
+            else None
+        )
+
     with pd.ExcelWriter(excel_path, engine="openpyxl") as writer:
         df_status_thn.to_excel(writer, sheet_name="Status_Kelengkapan")
         df_stats_desc.to_excel(writer, sheet_name="Statistik_Deskriptif")
@@ -512,13 +578,37 @@ def simpan_hasil_ke_excel(
         if not df_hhmt_rincian.empty:
             df_hhmt_rincian.to_excel(writer, sheet_name="Rincian_HHMT", index=False)
 
-        df_spearman_pos.to_excel(writer, sheet_name="Korelasi_Spearman_Pos", index=False)
+        if df_hhmb is not None and not df_hhmb.empty:
+            df_hhmb.to_excel(writer, sheet_name="HHMB_Pos_Utama", index=False)
+
+        if df_duplikat_bulanan_antar_pos is not None and not df_duplikat_bulanan_antar_pos.empty:
+            df_duplikat_bulanan_antar_pos.to_excel(writer, sheet_name="Duplikat_Bulanan_Antar_Pos", index=False)
+
+        df_sp_out.to_excel(writer, sheet_name="Korelasi_Spearman_Pos", index=False)
         if not df_ekstrem.empty:
             df_ekstrem.to_excel(writer, sheet_name="Data_Ekstrem", index=False)
         if not df_outliers.empty:
             df_outliers.to_excel(writer, sheet_name="Pencilan_Outlier", index=False)
         if not df_rekap_uji.empty:
             df_rekap_uji.to_excel(writer, sheet_name="Rekap_Uji_Statistik", index=False)
+
+        if geo_info:
+            coords_list = geo_info.get("coords_list", [])
+            df_c = pd.DataFrame([
+                {
+                    "Pos Hujan": c.get("pos"),
+                    "Teks Asli": c.get("teks_asli"),
+                    "Lintang": c.get("lat"),
+                    "Bujur": c.get("lon"),
+                    "Status": c.get("status"),
+                    "Peringatan": c.get("warning", ""),
+                }
+                for c in coords_list
+            ])
+            df_c.to_excel(writer, sheet_name="Koordinat & Jarak", index=False, startrow=0)
+            df_mat = geo_info.get("df_matriks")
+            if df_mat is not None and not df_mat.empty:
+                df_mat.to_excel(writer, sheet_name="Koordinat & Jarak", startrow=len(df_c) + 3)
 
     # Beri warna dan format pada sheet HHMT
     wb = openpyxl.load_workbook(excel_path)
@@ -547,6 +637,39 @@ def simpan_hasil_ke_excel(
         ws.column_dimensions["B"].width = 12
         ws.column_dimensions["C"].width = 25
         ws.column_dimensions["D"].width = 16
+
+    if "HHMB_Pos_Utama" in wb.sheetnames and df_hhmb is not None and not df_hhmb.empty:
+        ws_b = wb["HHMB_Pos_Utama"]
+        ws_b.freeze_panes = "A2"
+        col_w_b = list(df_hhmb.columns).index("_warna_hex") + 1 if "_warna_hex" in df_hhmb.columns else None
+        for row_idx in range(2, ws_b.max_row + 1):
+            if col_w_b:
+                hex_c = ws_b.cell(row=row_idx, column=col_w_b).value
+                if hex_c and str(hex_c).startswith("#") and hex_c.upper() != "#FFFFFF":
+                    fill = PatternFill(start_color=hex_c.replace("#", ""), end_color=hex_c.replace("#", ""), fill_type="solid")
+                    for c in range(1, 6):
+                        ws_b.cell(row=row_idx, column=c).fill = fill
+
+    if (
+        "Duplikat_Bulanan_Antar_Pos" in wb.sheetnames
+        and df_duplikat_bulanan_antar_pos is not None
+        and not df_duplikat_bulanan_antar_pos.empty
+    ):
+        ws_d = wb["Duplikat_Bulanan_Antar_Pos"]
+        ws_d.freeze_panes = "A2"
+        col_w_d = (
+            list(df_duplikat_bulanan_antar_pos.columns).index("_warna_hex") + 1
+            if "_warna_hex" in df_duplikat_bulanan_antar_pos.columns
+            else None
+        )
+        n_cols_d = max(1, len(df_duplikat_bulanan_antar_pos.columns) - (1 if col_w_d else 0))
+        for row_idx in range(2, ws_d.max_row + 1):
+            if col_w_d:
+                hex_c = ws_d.cell(row=row_idx, column=col_w_d).value
+                if hex_c and str(hex_c).startswith("#") and hex_c.upper() != "#FFFFFF":
+                    fill = PatternFill(start_color=hex_c.replace("#", ""), end_color=hex_c.replace("#", ""), fill_type="solid")
+                    for c in range(1, n_cols_d + 1):
+                        ws_d.cell(row=row_idx, column=c).fill = fill
 
     wb.save(excel_path)
     wb.close()

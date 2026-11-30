@@ -259,3 +259,88 @@ def build_workbook(
         "output_path": output_path,
         "results": results,
     }
+
+
+def build_combined_workbook(
+    output_path: Path,
+    sheet_entries: List[dict],
+    method: int,
+    include_extra: bool = False,
+) -> dict:
+    """
+    Membangun SATU workbook gabungan (Mode B) yang berisi BANYAK sheet,
+    satu sheet untuk setiap pulau/sheet terpilih (dinamai sesuai nama pulau).
+    Menggunakan `constant_memory=True` agar hemat RAM saat menulis banyak sheet/kolom.
+    """
+    if not sheet_entries:
+        raise ValueError("Tidak ada data pulau yang dapat digabungkan.")
+
+    for ent in sheet_entries:
+        if not ent["target_months"]:
+            raise ValueError(f"Tidak ada bulan lengkap pada sheet '{ent['sheet_name']}'.")
+        total_cols = 2 + len(ent["das_codes"])
+        total_rows = 1 + len(ent["target_months"])
+        if total_cols > 16384:
+            raise ValueError(
+                f"Sheet '{ent['sheet_name']}' memiliki {total_cols} kolom, melebihi batas Excel (16.384 kolom)."
+            )
+        if total_rows > 1048576:
+            raise ValueError(
+                f"Sheet '{ent['sheet_name']}' memiliki {total_rows} baris, melebihi batas Excel (1.048.576 baris)."
+            )
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    wb = xlsxwriter.Workbook(
+        str(output_path),
+        {"constant_memory": True, "nan_inf_to_errors": True},
+    )
+    fmt_default = wb.add_format({"font_name": "Aptos Narrow", "font_size": 11})
+    fmt_spi_hdr = wb.add_format({"font_name": "Aptos Narrow", "font_size": 11, "bold": True})
+    fmt_spi_ym = wb.add_format({"font_name": "Aptos Narrow", "font_size": 11, "num_format": "0"})
+    fmt_spi_val = wb.add_format({"font_name": "Aptos Narrow", "font_size": 11, "num_format": "0.000"})
+
+    used_sheet_names: set[str] = set()
+    total_das = 0
+    max_months = 0
+    written_sheets: List[str] = []
+
+    for ent in sheet_entries:
+        s_name = _safe_sheet_name(ent["sheet_name"], used_sheet_names)
+        ws = wb.add_worksheet(s_name)
+        _write_spi_or_kelas_sheet(
+            ws=ws,
+            target_months=ent["target_months"],
+            das_codes=ent["das_codes"],
+            results=ent["results"],
+            is_kelas=False,
+            fmt_hdr=fmt_spi_hdr,
+            fmt_ym=fmt_spi_ym,
+            fmt_val=fmt_spi_val,
+        )
+        written_sheets.append(s_name)
+        total_das += len(ent["das_codes"])
+        max_months = max(max_months, len(ent["target_months"]))
+
+        # Mode B + --extra: sheet Kelas per pulau khusus Metode 2
+        if include_extra and method == 2:
+            k_name = _safe_sheet_name(f"Kelas_{ent['sheet_name']}", used_sheet_names)
+            ws_k = wb.add_worksheet(k_name)
+            _write_spi_or_kelas_sheet(
+                ws=ws_k,
+                target_months=ent["target_months"],
+                das_codes=ent["das_codes"],
+                results=ent["results"],
+                is_kelas=True,
+                fmt_hdr=fmt_spi_hdr,
+                fmt_ym=fmt_spi_ym,
+                fmt_val=fmt_default,
+            )
+
+    wb.close()
+    return {
+        "n_das": total_das,
+        "n_months": max_months,
+        "sheets_written": written_sheets,
+        "duplicate_warnings": [],
+        "output_path": output_path,
+    }

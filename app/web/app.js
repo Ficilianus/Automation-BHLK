@@ -48,11 +48,11 @@ window.HidroApp = (() => {
     setTimeout(() => item.remove(), 4500);
   }
 
-  async function openFolder(scope = "root") {
+  async function openFolder(scope = "root", subpath = null) {
     try {
       await apiRequest("/api/files/open-folder", {
         method: "POST",
-        body: JSON.stringify({ scope }),
+        body: JSON.stringify({ scope, subpath }),
       });
     } catch (err) {
       showToast(err.message, "error");
@@ -258,21 +258,37 @@ window.HidroApp = (() => {
         if (showDone && job.result) {
           const res = job.result;
           if (doneText) {
-            if (res.scope === "spi") {
+            if (res.scope === "spi" && res.output_mode === "pisah") {
+              const filesHtml = (res.files || [])
+                .map(
+                  (f) =>
+                    `<div class="flex items-center justify-between gap-2 text-xs py-0.5"><span class="font-code-sm">${escapeHtml(f.filename)} (${f.size_mb} MB, ${f.n_das} DAS)</span><a href="/api/files/download?scope=spi&path=${encodeURIComponent(f.rel_path)}" class="text-secondary font-semibold hover:underline">Unduh</a></div>`
+                )
+                .join("");
+              doneText.innerHTML = `<div>${res.n_success}/${res.n_total} pulau selesai di <strong>${escapeHtml(res.folder_rel || "data SOS/")}</strong></div><div class="mt-1.5 flex flex-col divide-y divide-surface-container">${filesHtml}</div>`;
+            } else if (res.scope === "spi") {
               doneText.textContent = `File ${res.filename} (${res.size_mb} MB, ${res.n_months} bulan x ${res.n_das} DAS) siap digunakan.`;
             } else if (res.pdf_filename) {
-              doneText.textContent = `Laporan ${res.pdf_filename} & ${res.excel_filename} selesai dibuat.`;
+              const pptLink = res.ppt_rel_path
+                ? ` • <a href="/api/files/download?scope=hujan&path=${encodeURIComponent(res.ppt_rel_path)}" class="text-secondary font-semibold hover:underline">Unduh PPT (.pptx)</a>`
+                : "";
+              const warnNote = (res.coord_warnings && res.coord_warnings.length)
+                ? `<div class="mt-1 text-xs text-amber-800 bg-amber-100 px-2 py-1 rounded">Peringatan koordinat: ${escapeHtml(res.coord_warnings.join("; "))}</div>`
+                : "";
+              doneText.innerHTML = `<div>Folder: <strong>hasil/${escapeHtml(res.folder_proses || "")}/</strong> • ${escapeHtml(res.pdf_filename)} • ${escapeHtml(res.excel_filename)} (${res.n_grafik || 0} grafik)${pptLink}</div>${warnNote}`;
             } else {
               doneText.textContent = `Proses ${res.mode || ""} selesai dengan sukses.`;
             }
           }
           if (openFolderBtn) {
-            openFolderBtn.onclick = () => openFolder(res.scope === "spi" ? "spi" : "hujan");
+            openFolderBtn.onclick = () =>
+              openFolder(res.scope === "spi" ? "spi" : "hujan", res.folder_proses || null);
           }
           if (downloadBtn) {
-            const dlRel = res.rel_path || res.pdf_rel_path || (res.files && res.files[0] ? `gabungan/${res.files[0]}` : "");
+            const dlRel = res.rel_path || res.pdf_rel_path || (res.files && res.files[0] && typeof res.files[0] === "string" ? `gabungan/${res.files[0]}` : "");
             if (dlRel) {
               downloadBtn.classList.remove("hidden");
+              downloadBtn.textContent = res.pdf_rel_path ? "Unduh PDF" : "Unduh File";
               downloadBtn.onclick = () => {
                 window.location.href = `/api/files/download?scope=${encodeURIComponent(res.scope)}&path=${encodeURIComponent(dlRel)}`;
               };

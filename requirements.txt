@@ -12,12 +12,14 @@ numpy>=1.24.0
 scipy>=1.11.0
 statsmodels>=0.14.0
 
-# Excel, Visualisasi & Laporan PDF
+# Excel, Visualisasi & Laporan PDF/PPT
 openpyxl>=3.1.0
+python-calamine>=0.2.0
 xlsxwriter>=3.2.0
 matplotlib>=3.7.0
 seaborn>=0.12.0
 reportlab>=4.0.0
+python-pptx>=1.0.0
 
 # Utilitas CLI & Pengujian
 tqdm>=4.65.0
