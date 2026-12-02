@@ -19,6 +19,29 @@ from typing import Any, AsyncGenerator, Callable, Dict, List, Optional
 from app.config import JOBS_HISTORY_FILE
 
 
+def _to_json_safe(obj: Any) -> Any:
+    """Rekursif mengubah tipe numpy/pandas/Path ke tipe Python native agar JSON-safe."""
+    try:
+        import numpy as np  # type: ignore
+        if isinstance(obj, np.integer):
+            return int(obj)
+        if isinstance(obj, np.floating):
+            return float(obj)
+        if isinstance(obj, np.bool_):
+            return bool(obj)
+        if isinstance(obj, np.ndarray):
+            return [_to_json_safe(v) for v in obj.tolist()]
+    except ImportError:
+        pass
+    if isinstance(obj, Path):
+        return str(obj)
+    if isinstance(obj, dict):
+        return {str(k): _to_json_safe(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_to_json_safe(v) for v in obj]
+    return obj
+
+
 class JobCancelledError(Exception):
     """Dilempar saat pengguna membatalkan job yang sedang berjalan."""
 
@@ -64,7 +87,7 @@ class JobRecord:
             "started_at": self.started_at_iso,
             "finished_at": self.finished_at_iso,
             "elapsed_seconds": self.elapsed_seconds(),
-            "result": self.result,
+            "result": _to_json_safe(self.result) if self.result is not None else None,
             "error": self.error,
         }
 
@@ -110,7 +133,7 @@ class JobManager:
             "started_at": job.started_at_iso,
             "finished_at": job.finished_at_iso,
             "elapsed_seconds": job.elapsed_seconds(),
-            "result": job.result,
+            "result": _to_json_safe(job.result) if job.result is not None else None,
             "error": job.error,
         }
         self._history = [h for h in self._history if h.get("job_id") != job.job_id]
@@ -223,7 +246,7 @@ class JobManager:
                     job.finished_at_iso = datetime.now().isoformat(timespec="seconds")
                     for st in job.stages:
                         st["status"] = "done"
-                    job.result = res
+                    job.result = _to_json_safe(res) if res is not None else None
                     self._append_log(job, "Proses selesai dengan sukses.")
                     self._record_to_history(job)
                     self._condition.notify_all()

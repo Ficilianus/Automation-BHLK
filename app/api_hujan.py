@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from app.config import HASIL_HUJAN_DIR, validate_process_name
 from app.jobs import JobConflictError, job_manager
 from app.services_hujan import (
+    list_das_folders,
     list_hujan_sources,
     list_hujan_stations,
     preview_hujan_coordinates,
@@ -24,9 +25,12 @@ router = APIRouter(prefix="/api/hujan", tags=["Curah Hujan"])
 
 class HujanRunRequest(BaseModel):
     mode: str = Field(..., description="Mode: gabung | cek | analisis | full")
+    das: Optional[str] = Field(None, description="Nama DAS (atau '__all__' / '(tanpa DAS)')")
     nama_proses: str = Field("", description="Nama Proses Analisis (wajib untuk analisis/full)")
     conflict_mode: str = Field("version", description="version | overwrite")
     buat_ppt: bool = Field(True, description="Buat presentasi PowerPoint otomatis")
+    buang_outlier_atas: bool = Field(False, description="Buang outlier atas yang tidak terverifikasi (Modul 1)")
+    heatmap_pos_pembanding: bool = Field(False, description="Buat juga heatmap Versi A & B untuk Pos Pembanding")
     manual_coords: Optional[Dict[str, Dict[str, Any]]] = Field(None, description="Koreksi koordinat manual per pos")
     source_folder: str = Field("gabungan", description="Sumber folder data: dataset_hujan | gabungan")
     raw_folder: str = Field("dataset_hujan", description="Folder data mentah untuk mode full")
@@ -42,17 +46,28 @@ class HujanRunRequest(BaseModel):
     end_date: Optional[str] = Field(None, description="YYYY-MM-DD jika period_mode=custom")
 
 
+@router.get("/das")
+def get_hujan_das():
+    """Mengembalikan daftar folder DAS beserta jumlah pos di setiap DAS."""
+    das_list = list_das_folders()
+    total_pos = sum(d["pos_count"] for d in das_list)
+    return {"das": das_list, "total_pos": total_pos}
+
+
 @router.get("/sources")
-def get_hujan_sources():
+def get_hujan_sources(das: Optional[str] = Query(None, description="Filter DAS (opsional)")):
     """Mengembalikan daftar folder data curah hujan dan file di dalamnya."""
-    return {"sources": list_hujan_sources()}
+    return {"sources": list_hujan_sources(das=das)}
 
 
 @router.get("/stations")
-def get_hujan_stations(source: str = Query("gabungan", description="Kunci folder sumber data")):
+def get_hujan_stations(
+    source: str = Query("gabungan", description="Kunci folder sumber data"),
+    das: Optional[str] = Query(None, description="Filter DAS (opsional)"),
+):
     """Mengembalikan daftar pos hujan serta rentang tanggal tersedia."""
     try:
-        return list_hujan_stations(source)
+        return list_hujan_stations(source, das=das)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except Exception as exc:
@@ -60,12 +75,15 @@ def get_hujan_stations(source: str = Query("gabungan", description="Kunci folder
 
 
 @router.get("/coordinates")
-def get_hujan_coordinates(stations: str = Query("", description="Daftar nama pos dipisah koma")):
+def get_hujan_coordinates(
+    stations: str = Query("", description="Daftar nama pos dipisah koma"),
+    das: Optional[str] = Query(None, description="Filter DAS (opsional)"),
+):
     """Mengembalikan tabel pratinjau hasil pembacaan koordinat pos."""
     pos_list = [s.strip() for s in stations.split(",") if s.strip()]
     if not pos_list:
         return {"coordinates": []}
-    return {"coordinates": preview_hujan_coordinates(pos_list)}
+    return {"coordinates": preview_hujan_coordinates(pos_list, das=das)}
 
 
 @router.get("/check-process")
@@ -127,6 +145,8 @@ def start_hujan_run(req: HujanRunRequest):
         "Memuat Dataset Hujan",
         "Tahap 1-3: Kelengkapan & Anomali",
         "Tahap 4-5: HHMT & Grafik",
+        "Membuat heatmap data mentah",
+        "Membuat heatmap pipeline",
         "Tahap 6-8: Uji Statistik & Konsistensi",
         "Tahap 9-10: Skoring & Rekap",
         "Membaca koordinat pos",

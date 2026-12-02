@@ -219,10 +219,11 @@ def cek_kelengkapan_file_tunggal(file_path: Path) -> List[Dict]:
 
     rekap = []
     for tahun, group in df.groupby("tahun"):
-        total_hari = len(group)
-        jml_null = group["curah hujan (mm)"].isna().sum()
-        jml_terisi = total_hari - jml_null
-        persen_null = (jml_null / total_hari) * 100
+        tahun_i = int(tahun)
+        total_hari = int(len(group))
+        jml_null = int(group["curah hujan (mm)"].isna().sum())
+        jml_terisi = int(total_hari - jml_null)
+        persen_null = float((jml_null / total_hari) * 100) if total_hari > 0 else 0.0
 
         if jml_null == total_hari:
             status = "Kosong Total"
@@ -233,11 +234,11 @@ def cek_kelengkapan_file_tunggal(file_path: Path) -> List[Dict]:
         else:
             status = f"Sebagian ({jml_null} null)"
             null_months = group[group["curah hujan (mm)"].isna()]["bulan"].value_counts().sort_index()
-            rincian = ", ".join([f"{NAMA_BULAN_ID[b]} ({c} hari)" for b, c in null_months.items()])
+            rincian = ", ".join([f"{NAMA_BULAN_ID[int(b)]} ({int(c)} hari)" for b, c in null_months.items()])
 
         rekap.append({
             "Pos Hujan": nama_pos,
-            "Tahun": tahun,
+            "Tahun": tahun_i,
             "Total Hari": total_hari,
             "Terisi": jml_terisi,
             "Null": jml_null,

@@ -573,3 +573,584 @@ def analisis_sensitivitas_eksklusi_tahun(
         "mk_bersih": mk_clean,
         "homo_bersih": homo_clean
     }
+
+
+# ==============================================================================
+# 12. MODUL 1 - ANALISIS CURAH HUJAN (BALAI TEKNIK BENDUNGAN, PUPR)
+# ==============================================================================
+
+def siapkan_seri_hhmt_modul1(
+    df: pd.DataFrame,
+    pos_utama: str,
+    batas_hilang: float = config.BATAS_DATA_HILANG_TAHUNAN,
+    ambang_min: float = config.AMBANG_HHMT_MIN_MODUL1,
+) -> Dict:
+    """
+    Menyiapkan seri data HHMT tahunan (urut kronologis) sesuai Bab 3 Modul 1:
+    - Membuang tahun dengan data hilang > batas_hilang (20%, A6) atau kosong total.
+    - Membuang tahun dengan HHMT < ambang_min (50 mm).
+    - Mencatat seluruh tahun yang dibuang beserta alasannya.
+    """
+    if pos_utama not in df.columns or df.empty:
+        return {
+            "s_hhmt": pd.Series(dtype=float),
+            "df_dibuang": pd.DataFrame(columns=["Tahun", "HHMT (mm)", "Data Hilang (%)", "Alasan Dibuang"]),
+            "n_total_tahun": 0,
+            "n_tersedia": 0,
+            "peringatan": ["Data pos utama kosong atau tidak ditemukan."],
+        }
+
+    s_raw = df[pos_utama]
+    tahun_list = sorted(s_raw.index.year.unique())
+    dibuang_rows = []
+    valid_dict: Dict[int, float] = {}
+
+    for thn in tahun_list:
+        sub = s_raw[s_raw.index.year == thn]
+        total_hari = len(sub)
+        jml_null = int(sub.isna().sum())
+        pct_hilang = (jml_null / total_hari) if total_hari > 0 else 1.0
+        sub_valid = sub.dropna()
+        hhmt = float(sub_valid.max()) if len(sub_valid) > 0 else np.nan
+
+        if jml_null == total_hari or pd.isna(hhmt):
+            dibuang_rows.append({
+                "Tahun": int(thn),
+                "HHMT (mm)": None,
+                "Data Hilang (%)": round(pct_hilang * 100.0, 1),
+                "Alasan Dibuang": "Kosong total (100% data hilang)",
+            })
+        elif pct_hilang > batas_hilang:
+            dibuang_rows.append({
+                "Tahun": int(thn),
+                "HHMT (mm)": round(hhmt, 2),
+                "Data Hilang (%)": round(pct_hilang * 100.0, 1),
+                "Alasan Dibuang": f"Data hilang > {batas_hilang * 100:.0f}% ({pct_hilang * 100:.1f}%)",
+            })
+        elif hhmt < ambang_min:
+            dibuang_rows.append({
+                "Tahun": int(thn),
+                "HHMT (mm)": round(hhmt, 2),
+                "Data Hilang (%)": round(pct_hilang * 100.0, 1),
+                "Alasan Dibuang": f"HHMT < {ambang_min:.0f} mm (syarat Modul 1)",
+            })
+        else:
+            valid_dict[int(thn)] = hhmt
+
+    s_hhmt = pd.Series(valid_dict, dtype=float).sort_index()
+    s_hhmt.index.name = "Tahun"
+    df_dibuang = pd.DataFrame(dibuang_rows, columns=["Tahun", "HHMT (mm)", "Data Hilang (%)", "Alasan Dibuang"])
+
+    peringatan: List[str] = []
+    n_valid = len(s_hhmt)
+    if n_valid == 0:
+        peringatan.append("Tidak ada tahun HHMT yang memenuhi syarat (>= 50 mm dan data hilang <= 20%).")
+    elif n_valid < config.MIN_TAHUN_OUTLIER_WRC:
+        peringatan.append(
+            f"Jumlah tahun HHMT layak hanya n={n_valid} (< 10 tahun): "
+            "uji outlier tidak dapat dijalankan, dan hasil uji lain kurang andal (< 20 tahun)."
+        )
+    elif n_valid < config.MIN_TAHUN_MODUL1:
+        peringatan.append(
+            f"Jumlah tahun HHMT layak n={n_valid} (< 20 tahun): kurang dari 20 tahun, hasil kurang andal."
+        )
+
+    return {
+        "s_hhmt": s_hhmt,
+        "df_dibuang": df_dibuang,
+        "n_total_tahun": len(tahun_list),
+        "n_tersedia": n_valid,
+        "peringatan": peringatan,
+    }
+
+
+def uji_outlier_wrc_1981(
+    s_hhmt: pd.Series,
+    buang_outlier_atas: bool = False,
+) -> Dict:
+    """
+    1. Uji Outlier Water Resources Council (1981) - Bab 3.1 Modul 1.
+    - Transformasi y_i = log10(HHMT_i)
+    - Batas Y_H = ybar + Kn*Sy, Y_L = ybar - Kn*Sy (konversi 10^Y)
+    - Cs > +0.4: periksa atas saja; Cs < -0.4: periksa bawah saja; |Cs| <= 0.4: keduanya.
+    - Outlier bawah dibuang; outlier atas ditandai 'perlu diverifikasi kebenarannya'
+      (dibuang hanya jika buang_outlier_atas=True).
+    """
+    s = s_hhmt.dropna().sort_index()
+    n = len(s)
+    if n < config.MIN_TAHUN_OUTLIER_WRC:
+        return {
+            "valid": False,
+            "status_skor": "tidak_dapat_diuji",
+            "n": n,
+            "Cs": None,
+            "ybar": None,
+            "Sy": None,
+            "Kn": None,
+            "kn_status": "kurang_dari_10",
+            "Y_H": None,
+            "Y_L": None,
+            "batas_atas_mm": None,
+            "batas_bawah_mm": None,
+            "jenis_pemeriksaan": "Tidak dapat diuji",
+            "periksa_atas": False,
+            "periksa_bawah": False,
+            "daftar_outlier": [],
+            "tahun_dibuang_bawah": [],
+            "tahun_dibuang_atas": [],
+            "tahun_perlu_verifikasi": [],
+            "seri_setelah_outlier": s.copy(),
+            "kesimpulan": f"Uji outlier tidak dapat dijalankan (n={n} < 10 tahun).",
+            "peringatan": f"uji outlier tidak dapat dijalankan (n={n} < 10 tahun pada Tabel 3.1 Kn WRC)",
+        }
+
+    kn, kn_status = config.get_kn_wrc(n)
+    if kn is None or kn_status == "di_luar_tabel":
+        return {
+            "valid": False,
+            "status_skor": "tidak_dapat_diuji",
+            "n": n,
+            "Cs": None,
+            "ybar": None,
+            "Sy": None,
+            "Kn": None,
+            "kn_status": "di_luar_tabel",
+            "Y_H": None,
+            "Y_L": None,
+            "batas_atas_mm": None,
+            "batas_bawah_mm": None,
+            "jenis_pemeriksaan": "Di luar tabel Kn (n > 140)",
+            "periksa_atas": False,
+            "periksa_bawah": False,
+            "daftar_outlier": [],
+            "tahun_dibuang_bawah": [],
+            "tahun_dibuang_atas": [],
+            "tahun_perlu_verifikasi": [],
+            "seri_setelah_outlier": s.copy(),
+            "kesimpulan": f"n={n} berada di luar jangkauan Tabel 3.1 Kn (maks 140); tidak dilakukan ekstrapolasi.",
+            "peringatan": f"n={n} di luar tabel Kn WRC (10..140).",
+        }
+
+    y = np.log10(s.values.astype(float))
+    ybar = float(np.mean(y))
+    sy = float(np.std(y, ddof=1))
+
+    if sy == 0.0 or np.isclose(sy, 0.0):
+        return {
+            "valid": False,
+            "status_skor": "tidak_dapat_diuji",
+            "n": n,
+            "Cs": 0.0,
+            "ybar": round(ybar, 4),
+            "Sy": 0.0,
+            "Kn": round(kn, 4),
+            "kn_status": kn_status,
+            "Y_H": round(ybar, 4),
+            "Y_L": round(ybar, 4),
+            "batas_atas_mm": round(float(10.0 ** ybar), 2),
+            "batas_bawah_mm": round(float(10.0 ** ybar), 2),
+            "jenis_pemeriksaan": "Tidak dapat diuji (varians nol)",
+            "periksa_atas": False,
+            "periksa_bawah": False,
+            "daftar_outlier": [],
+            "tahun_dibuang_bawah": [],
+            "tahun_dibuang_atas": [],
+            "tahun_perlu_verifikasi": [],
+            "seri_setelah_outlier": s.copy(),
+            "kesimpulan": "Uji outlier tidak dapat dijalankan karena seluruh nilai HHMT identik (Sy = 0).",
+            "peringatan": "Seri konstan (Sy = 0), uji outlier tidak dapat dijalankan.",
+        }
+
+    cs_raw = stats.skew(y, bias=False)
+    cs = float(cs_raw) if pd.notna(cs_raw) else 0.0
+
+    y_h = ybar + kn * sy
+    y_l = ybar - kn * sy
+    batas_atas_mm = float(10.0 ** y_h)
+    batas_bawah_mm = float(10.0 ** y_l)
+
+    if cs > config.BATAS_SKEWNESS_WRC:
+        periksa_atas, periksa_bawah = True, False
+        jenis_pem = f"Outlier Atas Saja (Cs = {cs:.3f} > +0.4)"
+    elif cs < -config.BATAS_SKEWNESS_WRC:
+        periksa_atas, periksa_bawah = False, True
+        jenis_pem = f"Outlier Bawah Saja (Cs = {cs:.3f} < -0.4)"
+    else:
+        periksa_atas, periksa_bawah = True, True
+        jenis_pem = f"Outlier Atas & Bawah (-0.4 <= Cs = {cs:.3f} <= +0.4)"
+
+    daftar_outlier = []
+    tahun_dibuang_bawah = []
+    tahun_dibuang_atas = []
+    tahun_perlu_verifikasi = []
+
+    for thn, val in s.items():
+        yi = float(np.log10(float(val)))
+        thn_i = int(thn)
+        if periksa_atas and yi > y_h:
+            if buang_outlier_atas:
+                status_txt = "Dibuang (opsi buang outlier atas aktif)"
+                tahun_dibuang_atas.append(thn_i)
+            else:
+                status_txt = "Perlu diverifikasi kebenarannya (dipertahankan)"
+                tahun_perlu_verifikasi.append(thn_i)
+            daftar_outlier.append({
+                "Tahun": thn_i,
+                "HHMT (mm)": round(float(val), 2),
+                "log10(HHMT)": round(yi, 4),
+                "Jenis": "Outlier Atas",
+                "Batas (mm)": round(batas_atas_mm, 2),
+                "Status": status_txt,
+            })
+        elif periksa_bawah and yi < y_l:
+            tahun_dibuang_bawah.append(thn_i)
+            daftar_outlier.append({
+                "Tahun": thn_i,
+                "HHMT (mm)": round(float(val), 2),
+                "log10(HHMT)": round(yi, 4),
+                "Jenis": "Outlier Bawah",
+                "Batas (mm)": round(batas_bawah_mm, 2),
+                "Status": "Dibuang (outlier bawah sesuai Modul 1)",
+            })
+
+    dibuang_set = set(tahun_dibuang_bawah) | set(tahun_dibuang_atas)
+    seri_setelah = s[~s.index.isin(dibuang_set)].copy()
+
+    if len(daftar_outlier) == 0:
+        status_skor = "tidak_ada"
+        kesimpulan = "Tidak ditemukan outlier atas maupun bawah berdasarkan kriteria WRC (1981)."
+    elif len(tahun_perlu_verifikasi) > 0:
+        status_skor = "atas_belum_verifikasi"
+        kesimpulan = (
+            f"Terdeteksi {len(tahun_perlu_verifikasi)} outlier atas (tahun {', '.join(map(str, tahun_perlu_verifikasi))}) "
+            "yang perlu diverifikasi kebenarannya"
+            + (f" serta {len(tahun_dibuang_bawah)} outlier bawah yang dibuang." if tahun_dibuang_bawah else ".")
+        )
+    else:
+        status_skor = "hanya_bawah"
+        kesimpulan = (
+            f"Terdeteksi {len(tahun_dibuang_bawah)} outlier bawah"
+            + (f" dan {len(tahun_dibuang_atas)} outlier atas" if tahun_dibuang_atas else "")
+            + " yang telah dibuang dari seri uji lanjutan."
+        )
+
+    return {
+        "valid": True,
+        "status_skor": status_skor,
+        "n": n,
+        "Cs": float(cs),
+        "ybar": float(ybar),
+        "Sy": float(sy),
+        "Kn": float(kn),
+        "kn_status": kn_status,
+        "Y_H": float(y_h),
+        "Y_L": float(y_l),
+        "batas_atas_mm": float(batas_atas_mm),
+        "batas_bawah_mm": float(batas_bawah_mm),
+        "jenis_pemeriksaan": jenis_pem,
+        "periksa_atas": periksa_atas,
+        "periksa_bawah": periksa_bawah,
+        "daftar_outlier": daftar_outlier,
+        "tahun_dibuang_bawah": tahun_dibuang_bawah,
+        "tahun_dibuang_atas": tahun_dibuang_atas,
+        "tahun_perlu_verifikasi": tahun_perlu_verifikasi,
+        "seri_setelah_outlier": seri_setelah,
+        "kesimpulan": kesimpulan,
+        "peringatan": "",
+    }
+
+
+def uji_trend_spearman_modul1(
+    s_hhmt: pd.Series,
+    alpha: float = config.DEFAULT_ALPHA,
+) -> Dict:
+    """
+    2. Uji Trend Spearman (Bab 3.2 Modul 1):
+    - Kyi = 1..n (kronologis), Kxi = rank kecil ke besar (ties = rata-rata)
+    - Di = Kxi - Kyi
+    - Rsp = 1 - 6*SUM(Di^2) / (n*(n^2 - 1))
+    - tt = Rsp * SQRT((n - 2) / (1 - Rsp^2)), v = n - 2
+    - Tidak ada trend jika t(v, 2.5%) < tt < t(v, 97.5%)
+    """
+    s = s_hhmt.dropna().sort_index()
+    n = len(s)
+    if n < 3:
+        return {
+            "valid": False,
+            "status_skor": "tidak_dapat_diuji",
+            "n": n,
+            "Rsp": None,
+            "tt": None,
+            "v": None,
+            "t_kritis_bawah": None,
+            "t_kritis_atas": None,
+            "ada_trend": None,
+            "kesimpulan": f"Uji trend tidak dapat dijalankan (n={n} < 3).",
+            "peringatan": f"n={n} < 3, uji trend Spearman tidak dapat dijalankan.",
+        }
+
+    ky = np.arange(1, n + 1, dtype=float)
+    kx = stats.rankdata(s.values.astype(float), method="average")
+    di = kx - ky
+    sum_di2 = float(np.sum(di ** 2))
+    rsp = float(1.0 - (6.0 * sum_di2) / (n * (n ** 2 - 1)))
+    v = n - 2
+    t_crit_low = float(stats.t.ppf(alpha / 2.0, v))
+    t_crit_high = float(stats.t.ppf(1.0 - alpha / 2.0, v))
+
+    if abs(rsp) >= 1.0 - 1e-12:
+        ada_trend = True
+        return {
+            "valid": True,
+            "status_skor": "ada_trend",
+            "n": n,
+            "Rsp": round(rsp, 6),
+            "tt": float("inf") if rsp > 0 else float("-inf"),
+            "tt_str": "+inf" if rsp > 0 else "-inf",
+            "v": v,
+            "t_kritis_bawah": round(t_crit_low, 4),
+            "t_kritis_atas": round(t_crit_high, 4),
+            "ada_trend": ada_trend,
+            "kesimpulan": "Seri data mengandung trend (|Rsp| = 1, korelasi monoton sempurna)",
+            "peringatan": "|Rsp| = 1 sehingga penyebut (1 - Rsp^2) = 0; seri dinyatakan mengandung trend.",
+        }
+
+    tt = float(rsp * np.sqrt(v / (1.0 - rsp ** 2)))
+    tidak_ada_trend = bool(t_crit_low < tt < t_crit_high)
+    ada_trend = not tidak_ada_trend
+    kesimpulan = "Seri data tidak mengandung trend" if tidak_ada_trend else "Seri data mengandung trend"
+
+    return {
+        "valid": True,
+        "status_skor": "tidak_ada_trend" if tidak_ada_trend else "ada_trend",
+        "n": n,
+        "Rsp": float(rsp),
+        "tt": float(tt),
+        "tt_str": f"{tt:.4f}",
+        "v": v,
+        "t_kritis_bawah": float(t_crit_low),
+        "t_kritis_atas": float(t_crit_high),
+        "ada_trend": ada_trend,
+        "kesimpulan": kesimpulan,
+        "peringatan": "",
+    }
+
+
+def uji_stabilitas_f_t_modul1(
+    s_hhmt: pd.Series,
+    alpha: float = config.DEFAULT_ALPHA,
+) -> Dict:
+    """
+    3. Uji Stabilitas Varians (F) dan Mean (t) Split-Half (Bab 3.3 Modul 1):
+    - n1 = floor(n/2), n2 = n - n1 secara kronologis (A2)
+    - Ft = s1^2 / s2^2, v1 = n1 - 1, v2 = n2 - 1, dua sisi (A3)
+    - tt = (xbar1 - xbar2) / SQRT(((n1-1)*s1^2 + (n2-1)*s2^2)/(n1+n2-2) * (1/n1 + 1/n2)), v = n1+n2-2 (pooled variance)
+    """
+    s = s_hhmt.dropna().sort_index()
+    n = len(s)
+    if n < 4:
+        return {
+            "valid": False,
+            "status_skor": "tidak_dapat_diuji",
+            "n": n,
+            "n1": n // 2,
+            "n2": n - (n // 2),
+            "stabil_varians": None,
+            "stabil_mean": None,
+            "kesimpulan_f": f"Tidak dapat diuji (n={n} < 4).",
+            "kesimpulan_t": f"Tidak dapat diuji (n={n} < 4).",
+            "peringatan": f"n={n} < 4, uji stabilitas F dan t tidak dapat dijalankan.",
+        }
+
+    vals = s.values.astype(float)
+    n1 = n // 2
+    n2 = n - n1
+    g1, g2 = vals[:n1], vals[n1:]
+
+    xbar1, xbar2 = float(np.mean(g1)), float(np.mean(g2))
+    s1 = float(np.sqrt((np.sum(g1 ** 2) - (np.sum(g1) ** 2) / n1) / (n1 - 1)))
+    s2 = float(np.sqrt((np.sum(g2 ** 2) - (np.sum(g2) ** 2) / n2) / (n2 - 1)))
+    var1, var2 = s1 ** 2, s2 ** 2
+
+    v1, v2 = n1 - 1, n2 - 1
+    f_crit_low = float(stats.f.ppf(alpha / 2.0, v1, v2))
+    f_crit_high = float(stats.f.ppf(1.0 - alpha / 2.0, v1, v2))
+
+    peringatan = ""
+    if np.isclose(var1, 0.0) and np.isclose(var2, 0.0):
+        ft = 1.0
+        stabil_f = True
+        kesimpulan_f = "Varians stabil (seri konstan, s1^2 = s2^2 = 0)"
+        peringatan = "Kedua bagian memiliki varians nol (seri konstan)."
+    elif np.isclose(var2, 0.0):
+        ft = float("inf")
+        stabil_f = False
+        kesimpulan_f = "Varians tidak stabil (s2^2 = 0)"
+        peringatan = "Varians bagian kedua bernilai nol."
+    else:
+        ft = float(var1 / var2)
+        stabil_f = bool(f_crit_low < ft < f_crit_high)
+        kesimpulan_f = "Varians stabil (homogen)" if stabil_f else "Varians tidak stabil"
+
+    v_t = n1 + n2 - 2
+    t_crit_low = float(stats.t.ppf(alpha / 2.0, v_t))
+    t_crit_high = float(stats.t.ppf(1.0 - alpha / 2.0, v_t))
+    sp2 = ((n1 - 1) * var1 + (n2 - 1) * var2) / v_t
+    se = float(np.sqrt(sp2 * (1.0 / n1 + 1.0 / n2)))
+
+    if np.isclose(se, 0.0):
+        tt = 0.0
+        stabil_t = True
+        kesimpulan_t = "Mean stabil (seri konstan, tt = 0)"
+    else:
+        tt = float((xbar1 - xbar2) / se)
+        stabil_t = bool(t_crit_low < tt < t_crit_high)
+        kesimpulan_t = "Mean stabil (homogen)" if stabil_t else "Mean tidak stabil"
+
+    if stabil_f and stabil_t:
+        status_skor = "lolos_keduanya"
+    elif stabil_f or stabil_t:
+        status_skor = "lolos_satu"
+    else:
+        status_skor = "gagal_keduanya"
+
+    return {
+        "valid": True,
+        "status_skor": status_skor,
+        "n": n,
+        "n1": n1,
+        "n2": n2,
+        "mean1": float(xbar1),
+        "mean2": float(xbar2),
+        "var1": float(var1),
+        "var2": float(var2),
+        "s1": float(s1),
+        "s2": float(s2),
+        "v1": v1,
+        "v2": v2,
+        "Ft": float(ft) if np.isfinite(ft) else float("inf"),
+        "Ft_str": f"{ft:.4f}" if np.isfinite(ft) else "inf",
+        "F_kritis_bawah": float(f_crit_low),
+        "F_kritis_atas": float(f_crit_high),
+        "stabil_varians": stabil_f,
+        "kesimpulan_f": kesimpulan_f,
+        "v_t": v_t,
+        "tt": float(tt),
+        "t_kritis_bawah": float(t_crit_low),
+        "t_kritis_atas": float(t_crit_high),
+        "stabil_mean": stabil_t,
+        "kesimpulan_t": kesimpulan_t,
+        "peringatan": peringatan,
+    }
+
+
+def uji_independensi_box_jenkins_modul1(s_hhmt: pd.Series) -> Dict:
+    """
+    4. Uji Independensi Korelasi Serial Lag-1 Box-Jenkins (Bab 3.4 Modul 1):
+    - r1 = SUM((xi - xbar)*(x_{i+1} - xbar)) / SUM((xi - xbar)^2)
+    - L = (-1 - 1.96*SQRT(n - 2)) / (n - 1)
+    - U = (-1 + 1.96*SQRT(n - 2)) / (n - 1)
+    - Independen jika L < r1 < U.
+    """
+    s = s_hhmt.dropna().sort_index()
+    n = len(s)
+    if n < 3:
+        return {
+            "valid": False,
+            "status_skor": "n_kecil",
+            "n": n,
+            "r1": None,
+            "L": None,
+            "U": None,
+            "n_celah": 0,
+            "independen": None,
+            "kesimpulan": f"Uji independensi tidak dapat dijalankan (n={n} < 3).",
+            "peringatan": f"n={n} < 3, uji independensi Box-Jenkins tidak dapat dijalankan.",
+        }
+
+    tahun_arr = s.index.values.astype(int)
+    n_celah = int(np.sum(np.diff(tahun_arr) > 1)) if len(tahun_arr) > 1 else 0
+    x = s.values.astype(float)
+    xbar = float(np.mean(x))
+    denom = float(np.sum((x - xbar) ** 2))
+    l_bound = float((-1.0 - 1.96 * np.sqrt(n - 2)) / (n - 1))
+    u_bound = float((-1.0 + 1.96 * np.sqrt(n - 2)) / (n - 1))
+
+    if np.isclose(denom, 0.0):
+        return {
+            "valid": True,
+            "status_skor": "n_kecil",
+            "n": n,
+            "r1": 0.0,
+            "L": round(l_bound, 4),
+            "U": round(u_bound, 4),
+            "n_celah": n_celah,
+            "independen": True,
+            "kesimpulan": "Seri konstan (varians = 0, r1 = 0); dianggap independen dengan catatan.",
+            "peringatan": "Varians nol (seri konstan).",
+        }
+
+    num = float(np.sum((x[:-1] - xbar) * (x[1:] - xbar)))
+    r1 = float(num / denom)
+    independen = bool(l_bound < r1 < u_bound)
+
+    return {
+        "valid": True,
+        "status_skor": "lolos" if independen else "gagal",
+        "n": n,
+        "r1": float(r1),
+        "L": float(l_bound),
+        "U": float(u_bound),
+        "n_celah": n_celah,
+        "independen": independen,
+        "kesimpulan": "Data independen (bebas korelasi serial)" if independen else "Data tidak independen (terindikasi korelasi serial)",
+        "peringatan": f"Terdapat {n_celah} celah tahun akibat tahun yang dibuang." if n_celah > 0 else "",
+    }
+
+
+def jalankan_semua_uji_modul1(
+    df: pd.DataFrame,
+    pos_utama: str,
+    buang_outlier_atas: bool = False,
+    alpha: float = config.DEFAULT_ALPHA,
+    batas_hilang: float = config.BATAS_DATA_HILANG_TAHUNAN,
+    ambang_min: float = config.AMBANG_HHMT_MIN_MODUL1,
+) -> Dict:
+    """
+    Menjalankan seluruh rangkaian Uji Statistik Resmi Modul 1 - Analisis Curah Hujan
+    dan mengembalikan SATU objek hasil tunggal yang dipakai bersama di PDF, PPT, Excel, dan Skoring.
+    """
+    prep = siapkan_seri_hhmt_modul1(df, pos_utama, batas_hilang=batas_hilang, ambang_min=ambang_min)
+    s_awal = prep["s_hhmt"]
+
+    res_outlier = uji_outlier_wrc_1981(s_awal, buang_outlier_atas=buang_outlier_atas)
+    s_uji = res_outlier["seri_setelah_outlier"]
+
+    res_trend = uji_trend_spearman_modul1(s_uji, alpha=alpha)
+    res_stabilitas = uji_stabilitas_f_t_modul1(s_uji, alpha=alpha)
+    res_independensi = uji_independensi_box_jenkins_modul1(s_uji)
+
+    peringatan_semua = list(prep["peringatan"])
+    for r in (res_outlier, res_trend, res_stabilitas, res_independensi):
+        p = r.get("peringatan", "")
+        if p and p not in peringatan_semua:
+            peringatan_semua.append(p)
+
+    return {
+        "pos_utama": pos_utama,
+        "alpha": alpha,
+        "buang_outlier_atas": buang_outlier_atas,
+        "ambang_hhmt_min": ambang_min,
+        "batas_hilang": batas_hilang,
+        "n_total_tahun": prep["n_total_tahun"],
+        "n_awal": prep["n_tersedia"],
+        "n_uji": len(s_uji),
+        "seri_awal": s_awal,
+        "seri_uji": s_uji,
+        "df_tahun_dibuang": prep["df_dibuang"],
+        "outlier": res_outlier,
+        "trend": res_trend,
+        "stabilitas": res_stabilitas,
+        "independensi": res_independensi,
+        "peringatan": peringatan_semua,
+    }

@@ -32,8 +32,9 @@ NUM_TOKEN_RE = re.compile(r"^[+-]?\d+(?:[.,]\d+)?$")
 
 
 def normalisasi_nama_pos(nama: str) -> str:
-    """Menormalisasi nama pos (huruf kecil, tanpa awalan 'post', tanpa spasi ganda)."""
-    s = (nama or "").strip().lower()
+    """Menormalisasi nama pos (huruf kecil, tanpa awalan 'post', tanpa label '(DAS)', tanpa spasi ganda)."""
+    s = (nama or "").strip()
+    s = re.sub(r"\s*\([^()]+\)\s*$", "", s).strip().lower()
     s = re.sub(r"^post[\s_]+", "", s)
     s = re.sub(r"_curah_hujan$", "", s)
     s = re.sub(r"[\s_]+", " ", s).strip()
@@ -265,28 +266,36 @@ def muat_koordinat_pos_list(
     gabungan_dir: Path,
     raw_dir: Path,
     manual_overrides: Optional[Dict[str, Dict[str, Any]]] = None,
+    das_name: Optional[str] = None,
 ) -> List[Dict[str, Any]]:
     """
     Mengumpulkan koordinat untuk daftar pos:
     1) Koreksi manual (jika diberikan user)
-    2) Sidecar <NamaPos>_koordinat.json di folder gabungan
-    3) Pencocokan nama ternormalisasi ke file mentah di dataset_hujan/ (jika unik)
+    2) Sidecar <NamaPos>_koordinat.json di folder gabungan (termasuk subfolder DAS)
+    3) Pencocokan nama ternormalisasi ke file mentah di dataset_hujan/<DAS>/ (jika unik)
     """
     manual_overrides = manual_overrides or {}
 
-    # Indeks sidecar di gabungan_dir
+    # Indeks sidecar di gabungan_dir (prioritas subfolder DAS bila ada, lalu rekursif)
     sidecar_map: Dict[str, Path] = {}
     if gabungan_dir.exists():
-        for f in sorted(gabungan_dir.glob("*_koordinat.json")):
+        for f in sorted(gabungan_dir.rglob("*_koordinat.json")):
             norm = normalisasi_nama_pos(f.stem.replace("_koordinat", ""))
-            sidecar_map[norm] = f
+            # Jika das_name cocok dengan folder induk, prioritaskan
+            if das_name and f.parent.name.lower() == das_name.lower():
+                sidecar_map[norm] = f
+            elif norm not in sidecar_map:
+                sidecar_map[norm] = f
 
-    # Indeks file mentah di raw_dir
+    # Indeks file mentah di raw_dir (termasuk subfolder DAS)
     raw_map: Dict[str, List[Path]] = {}
     if raw_dir.exists():
-        for f in sorted(raw_dir.glob("*.xlsx")):
+        for f in sorted(raw_dir.rglob("*.xlsx")):
             if f.name.startswith("~$"):
                 continue
+            if das_name and das_name not in ("__all__", "(tanpa DAS)"):
+                if f.parent.name.lower() != das_name.lower():
+                    continue
             norm = normalisasi_nama_pos(f.stem)
             raw_map.setdefault(norm, []).append(f)
 
@@ -420,8 +429,12 @@ def plot_peta_posisi_pos(
     pos_utama: str,
     jarak_ke_utama: Dict[str, Optional[float]],
     out_dir: Path,
+    pairs: Optional[List[Dict[str, Any]]] = None,
 ) -> Optional[Path]:
-    """Menggambar peta koordinat pos hujan offline (aspek cos(lat), skala batang, panah utara)."""
+    """
+    Menggambar diagram jaringan & peta koordinat pos hujan offline untuk SEMUA pasangan C(n,2)
+    dengan aspek cos(lat), skala batang, panah utara, dan penempatan label jarak anti-tumpuk.
+    """
     valid = [c for c in coords_list if c.get("lat") is not None and c.get("lon") is not None]
     if len(valid) < 2:
         return None
@@ -434,41 +447,91 @@ def plot_peta_posisi_pos(
     mean_lat = float(np.mean(lats))
     aspect = 1.0 / max(math.cos(math.radians(mean_lat)), 0.1)
 
-    fig, ax = plt.subplots(figsize=(8.5, 6.2), dpi=160)
+    lon_span = max(max(lons) - min(lons), 0.05)
+    lat_span = max(max(lats) - min(lats), 0.05)
+
+    fig, ax = plt.subplots(figsize=(9.2, 6.6), dpi=160)
     ax.set_facecolor("#FAF8FF")
     ax.grid(True, linestyle="--", alpha=0.45, color="#94A3B8")
 
-    utama_c = next((c for c in valid if c["pos"] == pos_utama), None)
-    for c in valid:
-        if c["pos"] == pos_utama:
-            continue
-        if utama_c:
+    # Kumpulkan jarak semua pasangan C(n,2)
+    pair_dist: Dict[Tuple[str, str], float] = {}
+    for p in (pairs or []):
+        pair_dist[(p["pos_1"], p["pos_2"])] = float(p["jarak_km"])
+        pair_dist[(p["pos_2"], p["pos_1"])] = float(p["jarak_km"])
+
+    placed_labels: List[Tuple[float, float]] = [(c["lon"], c["lat"]) for c in valid]
+    thresh_x = lon_span * 0.095
+    thresh_y = lat_span * 0.065
+
+    # Gambar garis untuk SEMUA pasangan C(n,2)
+    n_v = len(valid)
+    for i in range(n_v):
+        for j in range(i + 1, n_v):
+            c1, c2 = valid[i], valid[j]
+            touches_main = (c1["pos"] == pos_utama) or (c2["pos"] == pos_utama)
+            d_km = pair_dist.get((c1["pos"], c2["pos"]))
+            if d_km is None:
+                d_km = round(haversine_km(c1["lat"], c1["lon"], c2["lat"], c2["lon"]), 2)
+
             ax.plot(
-                [utama_c["lon"], c["lon"]],
-                [utama_c["lat"], c["lat"]],
-                linestyle="-", linewidth=1.1, color="#64748B", alpha=0.7, zorder=2,
+                [c1["lon"], c2["lon"]],
+                [c1["lat"], c2["lat"]],
+                linestyle="-" if touches_main else "--",
+                linewidth=1.35 if touches_main else 0.9,
+                color="#1E3A8A" if touches_main else "#64748B",
+                alpha=0.80 if touches_main else 0.55,
+                zorder=2 if touches_main else 1,
             )
-            mid_lon = (utama_c["lon"] + c["lon"]) / 2.0
-            mid_lat = (utama_c["lat"] + c["lat"]) / 2.0
-            d_km = jarak_ke_utama.get(c["pos"])
-            if d_km is not None:
-                ax.text(
-                    mid_lon, mid_lat, f"{d_km:.2f} km",
-                    fontsize=8, color="#1E3A8A",
-                    bbox=dict(boxstyle="round,pad=0.18", fc="#FFE083", ec="none", alpha=0.85),
-                    ha="center", va="center", zorder=3,
-                )
+
+            # Cari posisi label sepanjang segmen + offset tegak lurus yang tidak bertumpuk
+            dx = c2["lon"] - c1["lon"]
+            dy = c2["lat"] - c1["lat"]
+            seg_len = math.hypot(dx, dy) or 1.0
+            nx_p, ny_p = -dy / seg_len, dx / seg_len
+
+            best_pos = ((c1["lon"] + c2["lon"]) / 2.0, (c1["lat"] + c2["lat"]) / 2.0)
+            best_score = -1.0
+            for frac in (0.50, 0.38, 0.62, 0.30, 0.70):
+                for perp in (0.0, 0.035, -0.035, 0.07, -0.07):
+                    cand_x = c1["lon"] + frac * dx + perp * lon_span * nx_p
+                    cand_y = c1["lat"] + frac * dy + perp * lat_span * ny_p
+                    min_d = min(
+                        math.hypot((cand_x - px) / max(thresh_x, 1e-6), (cand_y - py) / max(thresh_y, 1e-6))
+                        for px, py in placed_labels
+                    )
+                    if min_d > best_score:
+                        best_score = min_d
+                        best_pos = (cand_x, cand_y)
+                    if min_d >= 1.15:
+                        break
+                if best_score >= 1.15:
+                    break
+
+            placed_labels.append(best_pos)
+            ax.text(
+                best_pos[0], best_pos[1], f"{d_km:.2f}",
+                fontsize=7.2 if n_v > 5 else 7.8,
+                color="#00236F" if touches_main else "#334155",
+                bbox=dict(
+                    boxstyle="round,pad=0.14",
+                    fc="#FFE083" if touches_main else "#E2E8F0",
+                    ec="#CBD5E1" if not touches_main else "none",
+                    alpha=0.90,
+                ),
+                ha="center", va="center", zorder=3,
+            )
 
     for c in valid:
         is_u = c["pos"] == pos_utama
         ax.scatter(
             c["lon"], c["lat"],
-            s=170 if is_u else 100,
+            s=190 if is_u else 105,
             marker="*" if is_u else "o",
             color="#FACC15" if is_u else "#1E3A8A",
             edgecolors="#00236F" if is_u else "#FFFFFF",
             linewidths=1.2,
-            zorder=4,
+            zorder=5,
             label="Pos Utama" if is_u else None,
         )
         ax.annotate(
@@ -477,12 +540,11 @@ def plot_peta_posisi_pos(
             textcoords="offset points", xytext=(0, 10),
             ha="center", fontsize=8, fontweight="bold" if is_u else "normal",
             color="#00236F",
-            zorder=5,
+            bbox=dict(boxstyle="round,pad=0.12", fc="#FFFFFF", ec="none", alpha=0.75),
+            zorder=6,
         )
 
     # Margin ruang agar label tidak terpotong
-    lon_span = max(max(lons) - min(lons), 0.05)
-    lat_span = max(max(lats) - min(lats), 0.05)
     ax.set_xlim(min(lons) - lon_span * 0.25, max(lons) + lon_span * 0.25)
     ax.set_ylim(min(lats) - lat_span * 0.25, max(lats) + lat_span * 0.25)
     ax.set_aspect(aspect)
@@ -503,7 +565,8 @@ def plot_peta_posisi_pos(
     ax.plot([x0, x0 + bar_deg], [y0, y0], color="#00236F", lw=3)
     ax.text(x0 + bar_deg / 2.0, y0 + lat_span * 0.03, f"{bar_km:.0f} km", ha="center", fontsize=8, color="#00236F", fontweight="bold")
 
-    ax.set_title(f"Peta Sebaran & Jarak Pos Hujan terhadap {pos_utama}", fontsize=12, fontweight="bold", color="#1E3A8A")
+    n_pairs = n_v * (n_v - 1) // 2
+    ax.set_title(f"Diagram Jaringan & Jarak Antar Semua Pos ({n_v} Pos, {n_pairs} Pasangan, km)", fontsize=11.5, fontweight="bold", color="#1E3A8A")
     ax.set_xlabel("Bujur (Longitude, °BT)", fontsize=9)
     ax.set_ylabel("Lintang (Latitude, °LS)", fontsize=9)
     fig.tight_layout()
@@ -550,25 +613,38 @@ def plot_jarak_vs_korelasi(
     jarak_ke_utama: Dict[str, Optional[float]],
     pos_utama: str,
     out_dir: Path,
+    df_harian: Optional[pd.DataFrame] = None,
+    pairs: Optional[List[Dict[str, Any]]] = None,
 ) -> Optional[Path]:
-    """Grafik scatter jarak vs korelasi Spearman (indikatif jika pasangan >= 3)."""
-    if df_spearman.empty or "Pasangan Pos" not in df_spearman.columns:
-        return None
+    """Grafik scatter jarak vs korelasi Spearman bulanan untuk semua pasangan pos (indikatif)."""
+    pts: List[Tuple[str, float, float, bool]] = []
 
-    pts = []
-    sub = df_spearman
-    if "Varian Data" in sub.columns:
-        bulanan = sub[sub["Varian Data"] == "Bulanan Mentah"]
-        if not bulanan.empty:
-            sub = bulanan
+    if df_harian is not None and not df_harian.empty and pairs:
+        from scipy import stats as _scipy_stats
+        df_m = df_harian.resample("ME").sum(min_count=20)
+        for p in pairs:
+            p1, p2, d_km = p["pos_1"], p["pos_2"], float(p["jarak_km"])
+            if p1 in df_m.columns and p2 in df_m.columns:
+                sub = df_m[[p1, p2]].dropna()
+                if len(sub) >= 5:
+                    rho, _ = _scipy_stats.spearmanr(sub[p1], sub[p2])
+                    if pd.notna(rho):
+                        is_main = (p1 == pos_utama or p2 == pos_utama)
+                        pts.append((f"{p1}–{p2}", d_km, float(rho), is_main))
+    elif not df_spearman.empty and "Pasangan Pos" in df_spearman.columns:
+        sub = df_spearman
+        if "Varian Data" in sub.columns:
+            bulanan = sub[sub["Varian Data"] == "Bulanan Mentah"]
+            if not bulanan.empty:
+                sub = bulanan
 
-    for _, row in sub.iterrows():
-        pair_txt = str(row["Pasangan Pos"])
-        pb = pair_txt.split(" vs ")[-1].strip() if " vs " in pair_txt else pair_txt
-        d_km = jarak_ke_utama.get(pb)
-        r_val = row.get("Koefisien Rho")
-        if d_km is not None and r_val is not None and not pd.isna(r_val):
-            pts.append((pb, float(d_km), float(r_val)))
+        for _, row in sub.iterrows():
+            pair_txt = str(row["Pasangan Pos"])
+            pb = pair_txt.split(" vs ")[-1].strip() if " vs " in pair_txt else pair_txt
+            d_km = jarak_ke_utama.get(pb)
+            r_val = row.get("Koefisien Rho")
+            if d_km is not None and r_val is not None and not pd.isna(r_val):
+                pts.append((pb, float(d_km), float(r_val), True))
 
     if len(pts) < 3:
         return None
@@ -576,17 +652,22 @@ def plot_jarak_vs_korelasi(
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / "jarak_vs_korelasi.png"
 
-    fig, ax = plt.subplots(figsize=(6.8, 4.5), dpi=150)
-    xs = [p[1] for p in pts]
-    ys = [p[2] for p in pts]
-    ax.scatter(xs, ys, s=90, color="#1E3A8A", edgecolors="#FACC15", linewidths=1.5, zorder=3)
-    for name, x, y in pts:
-        ax.annotate(name, (x, y), textcoords="offset points", xytext=(5, 5), fontsize=8, color="#131B2E")
+    fig, ax = plt.subplots(figsize=(7.2, 4.6), dpi=150)
+    main_pts = [p for p in pts if p[3]]
+    other_pts = [p for p in pts if not p[3]]
+    if other_pts:
+        ax.scatter([p[1] for p in other_pts], [p[2] for p in other_pts], s=70, color="#64748B", alpha=0.75, label="Antar Pos Pembanding", zorder=2)
+    if main_pts:
+        ax.scatter([p[1] for p in main_pts], [p[2] for p in main_pts], s=95, color="#1E3A8A", edgecolors="#FACC15", linewidths=1.5, label=f"Dengan {pos_utama}", zorder=3)
+    for name, x, y, _ in pts:
+        ax.annotate(name, (x, y), textcoords="offset points", xytext=(4, 4), fontsize=7.2, color="#131B2E")
 
     ax.grid(True, linestyle="--", alpha=0.4)
-    ax.set_xlabel(f"Jarak ke {pos_utama} (km)", fontsize=9)
+    ax.set_xlabel("Jarak Antar Pos (km)", fontsize=9)
     ax.set_ylabel("Korelasi Spearman Bulanan (Rho)", fontsize=9)
-    ax.set_title("Hubungan Jarak vs Korelasi (Bersifat Indikatif)", fontsize=11, fontweight="bold", color="#1E3A8A")
+    ax.set_title("Hubungan Jarak vs Korelasi Semua Pasangan (Indikatif)", fontsize=11, fontweight="bold", color="#1E3A8A")
+    if other_pts:
+        ax.legend(loc="best", fontsize=8)
     fig.tight_layout()
     fig.savefig(out_path, dpi=150)
     plt.close(fig)

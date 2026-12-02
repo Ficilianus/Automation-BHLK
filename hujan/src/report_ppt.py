@@ -19,6 +19,7 @@ from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import PP_ALIGN
 from pptx.util import Inches, Pt
+import config
 
 # Palet warna kuning-biru konsisten dengan desain Stitch
 COLOR_NAVY = RGBColor(0x1E, 0x3A, 0x8A)     # #1E3A8A
@@ -300,6 +301,9 @@ def susun_presentasi_pptx(
     outlier_summary: Optional[Dict[str, Any]] = None,
     df_hhmb: Optional[pd.DataFrame] = None,
     df_duplikat_bulanan_antar_pos: Optional[pd.DataFrame] = None,
+    modul1_res: Optional[Dict[str, Any]] = None,
+    heatmap_meta: Optional[Dict[str, Any]] = None,
+    df_rekap_tambahan: Optional[pd.DataFrame] = None,
 ) -> Dict[str, Any]:
     """Menyusun file PPTX 16:9 siap presentasi dengan urutan 11 langkah audit yang runtut."""
     prs = Presentation()
@@ -388,12 +392,16 @@ def susun_presentasi_pptx(
     p_sc.font.bold = True
     p_sc.font.color.rgb = COLOR_YELLOW
 
+    m1_out = (modul1_res or {}).get("outlier", {})
+    m1_tr = (modul1_res or {}).get("trend", {})
+    m1_st = (modul1_res or {}).get("stabilitas", {})
+    m1_ind = (modul1_res or {}).get("independensi", {})
     temuan = [
         f"Data Periode ({rentang_diminta}): Pos Utama {pos_utama} & {len(pos_pembanding)} pos pembanding.",
         f"Audit Negatif & Pola Sama: {len(negatif_list or [])} nilai negatif, {len(pola_run_list or [])} run identik.",
         f"Ekstrem & Duplikat: {len(df_ekstrem) if df_ekstrem is not None else 0} hari ekstrem, {len(duplikat_list or [])} duplikat tanggal.",
-        f"Mass Curve & RAPS: slope = {dmc_dict.get('slope_keseluruhan', '-')}, RAPS = {'Konsisten' if raps_dict.get('konsisten') else 'Perlu Koreksi'}.",
-        f"Homogenitas (6 Uji): {homog_status} | Independensi: {res_independensi.get('kesimpulan', '-')}.",
+        f"Modul 1 (Outlier & Trend): {m1_out.get('kesimpulan', '-')} | {m1_tr.get('kesimpulan', '-')}",
+        f"Modul 1 (Stabilitas & Independensi): F={m1_st.get('kesimpulan_f', homog_status)}, t={m1_st.get('kesimpulan_t', '-')}, {m1_ind.get('kesimpulan', res_independensi.get('kesimpulan', '-'))}",
     ]
     _add_bullets(sl2, 4.3, 1.35, 8.4, 5.2, temuan, font_pt=14)
 
@@ -420,7 +428,37 @@ def susun_presentasi_pptx(
         )
         _add_table_chunk(sl_kel, df_kel_pct.head(12), 0.5, 1.3, 12.3, font_pt=11)
 
-    _add_chart_slide("heatmap", f"1. Heatmap Kelengkapan & Hujan Bulanan ({pos_utama})")
+    hm_a = grafik_paths.get("heatmap_mentah")
+    hm_b = grafik_paths.get("heatmap_pipeline")
+    hm_sel = grafik_paths.get("heatmap_selisih")
+    if hm_a and Path(hm_a).exists() and hm_b and Path(hm_b).exists():
+        sl_hm_cmp = _new_slide(
+            "1. Kelengkapan & Hujan Bulanan: Data Mentah vs Pipeline",
+            f"Pos Utama: {pos_utama} | Skala warna sama (maks = {(heatmap_meta or {}).get('vmax_gabungan', '-')} mm)",
+            "Perbandingan langsung data mentah (Versi A) dan data setelah pembersihan pipeline (Versi B).",
+        )
+        _add_image_fit(sl_hm_cmp, Path(hm_a), 0.4, 1.25, 6.1, 4.1)
+        _add_image_fit(sl_hm_cmp, Path(hm_b), 6.8, 1.25, 6.1, 4.1)
+        _add_bullets(sl_hm_cmp, 0.4, 5.45, 6.1, 1.5, [
+            f"Versi A (Mentah): {(heatmap_meta or {}).get('ket_a', 'Sebelum pembersihan sentinel/kalender.')}"
+        ], font_pt=11)
+        _add_bullets(sl_hm_cmp, 6.8, 5.45, 6.1, 1.5, [
+            f"Versi B (Pipeline): {(heatmap_meta or {}).get('ket_b', 'Setelah pembersihan pipeline.')}"
+        ], font_pt=11)
+
+        _add_chart_slide("heatmap_mentah", f"1. Heatmap Versi A: Data Mentah ({pos_utama})")
+        _add_chart_slide("heatmap_pipeline", f"1. Heatmap Versi B: Setelah Pipeline ({pos_utama})")
+
+        if hm_sel and Path(hm_sel).exists():
+            _add_chart_slide("heatmap_selisih", f"1. Selisih Heatmap (Versi B - Versi A) — {pos_utama}")
+        else:
+            sel_msg = ((heatmap_meta or {}).get("selisih") or {}).get("pesan", "Tidak ada perubahan akibat pipeline.")
+            sl_nosel = _new_slide(
+                f"1. Selisih Heatmap (Versi B - Versi A) — {pos_utama}",
+                "Pemeriksaan Perubahan Pipeline",
+                sel_msg,
+            )
+            _add_bullets(sl_nosel, 0.8, 1.8, 11.7, 3.0, [sel_msg], font_pt=16)
 
     # =========================================================================
     # BAGIAN 2: AUDIT DATA NEGATIF & POLA SAMA
@@ -571,20 +609,40 @@ def susun_presentasi_pptx(
     # =========================================================================
     # BAGIAN 5: PERBANDINGAN DENGAN POS SEKITAR (MIN. 2 POS)
     # =========================================================================
-    peta_path = (geo_info or {}).get("peta_paths", {}).get("peta_posisi_pos")
+    peta_path = (geo_info or {}).get("peta_paths", {}).get("peta_posisi_pos") or grafik_paths.get("peta_posisi_pos")
+    haversine_notes = (
+        "Rumus Haversine (R = 6371.0088 km): "
+        "a = sin^2((lat2 - lat1)/2) + cos(lat1)*cos(lat2)*sin^2((lon2 - lon1)/2); "
+        "d = 2 * R * atan2(sqrt(a), sqrt(1 - a)). "
+        "Dihitung untuk seluruh C(n,2) = n*(n-1)/2 pasangan pos."
+    )
     if geo_info and peta_path and Path(peta_path).exists():
+        pairs_all = geo_info.get("pairs", [])
         sl_loc = _new_slide(
-            "5. Lokasi & Jarak Pos Pembanding Sekitar",
-            f"Metode: {geo_info.get('metode', 'Haversine')}",
-            "Peta sebaran pos hujan dan jarak tiap pos pembanding ke pos utama.",
+            "5. Diagram Jaringan & Peta Jarak Antar Semua Pos",
+            f"Metode: {geo_info.get('metode', 'Haversine (R = 6371.0088 km)')} | {len(pairs_all)} pasangan",
+            haversine_notes,
         )
-        _add_image_fit(sl_loc, Path(peta_path), 0.5, 1.25, 7.6, 5.5)
-        df_ju = pd.DataFrame([
-            {"Pos Pembanding": k, "Jarak (km)": f"{v:.2f}"}
-            for k, v in sorted(geo_info.get("jarak_ke_utama", {}).items(), key=lambda x: x[1])
-        ])
-        if not df_ju.empty:
-            _add_table_chunk(sl_loc, df_ju, 8.3, 1.4, 4.5, font_pt=12)
+        _add_image_fit(sl_loc, Path(peta_path), 0.45, 1.25, 7.6, 5.5)
+        if pairs_all:
+            df_pairs_show = pd.DataFrame([
+                {"Pasangan": f"{p['pos_1']} - {p['pos_2']}", "Jarak (km)": f"{float(p['jarak_km']):.2f}"}
+                for p in pairs_all[:12]
+            ])
+            _add_table_chunk(sl_loc, df_pairs_show, 8.2, 1.35, 4.7, font_pt=10)
+
+        df_mat = geo_info.get("df_matriks")
+        if df_mat is not None and not df_mat.empty:
+            df_mat_disp = df_mat.copy()
+            for col_m in df_mat_disp.columns:
+                df_mat_disp[col_m] = df_mat_disp[col_m].map(lambda v: f"{float(v):.2f}")
+            df_mat_disp = df_mat_disp.reset_index().rename(columns={"index": "Pos Hujan"})
+            sl_mat = _new_slide(
+                f"5. Matriks Jarak Antar Semua Pos ({len(df_mat)} x {len(df_mat)}, km)",
+                f"Simetris | Diagonal = 0.00 km | Total {len(pairs_all)} pasangan C(n,2)",
+                haversine_notes,
+            )
+            _add_table_chunk(sl_mat, df_mat_disp, 0.5, 1.35, 12.3, font_pt=10)
     else:
         skipped_slides.append("Lokasi Pos (koordinat valid < 2 pos)")
 
@@ -598,79 +656,131 @@ def susun_presentasi_pptx(
     _add_chart_slide("massa_ganda_rasio", "6. Mass Curve (Kurva Massa Ganda & Rasio)")
 
     # =========================================================================
-    # BAGIAN 7: UJI TES SPEARMAN
+    # BAGIAN 7: KORELASI ANTAR POS & UJI TREND SPEARMAN (MODUL 1)
     # =========================================================================
     _add_chart_slide("matriks_korelasi", "7. Matriks Korelasi Antar Pos (Spearman)")
 
     r_max_bul = _get_max_spearman_bulanan(df_spearman_pos)
     sl_sp = _new_slide(
-        "7. Uji Tes Spearman (Korelasi Antar Pos & Tren)",
+        "7. Korelasi Antar Pos Sekitar (Spearman)",
         f"Korelasi Bulanan Tertinggi r = {r_max_bul:.3f}" if r_max_bul is not None else pos_utama,
-        "Hasil uji korelasi Spearman antar pos sekitar serta uji tren waktu.",
+        "Hasil uji korelasi Spearman antar pos sekitar (Bulanan Mentah, Anomali Bulanan, Total Tahunan).",
     )
     if df_spearman_pos is not None and not df_spearman_pos.empty:
         _add_table_chunk(sl_sp, df_spearman_pos.head(10), 0.5, 1.25, 12.3, font_pt=11)
 
-    # =========================================================================
-    # BAGIAN 8: DETEKSI OUTLIER
-    # =========================================================================
-    osum = outlier_summary or {}
-    sl_out = _new_slide(
-        "8. Deteksi Outlier (Grubbs, Modified Z-Score, IQR)",
-        f"Pos Utama: {pos_utama}",
-        "Ringkasan deteksi pencilan (outlier) harian dan tahunan menggunakan 3 metode statistik.",
+    tr_m = (modul1_res or {}).get("trend", {})
+    sl_tr = _new_slide(
+        "7. Uji Trend Spearman (Modul 1 - Bab 3.2)",
+        f"Pos Utama: {pos_utama} | Alpha = {config.DEFAULT_ALPHA:.2f}",
+        (
+            "Rumus Modul 1 Bab 3.2: Kyi = 1..n (kronologis); Kxi = rank kecil->besar (ties = rata-rata); "
+            "Di = Kxi - Kyi; Rsp = 1 - 6*SUM(Di^2)/(n*(n^2-1)); tt = Rsp*SQRT((n-2)/(1-Rsp^2)), v = n - 2. "
+            "Kriteria: tidak ada trend jika t(v, 2.5%) < tt < t(v, 97.5%)."
+        ),
     )
-    _add_bullets(sl_out, 0.7, 1.45, 11.9, 5.0, [
-        f"Outlier Metode IQR (Harian): {osum.get('total_iqr', '-')} kejadian.",
-        f"Outlier Modified Z-Score / MAD (Harian): {osum.get('total_mad', '-')} kejadian.",
-        f"Irisan Outlier (IQR & MAD): {osum.get('irisan_iqr_mad', '-')} kejadian terkonfirmasi.",
-        f"Total Hari Outlier Unik: {osum.get('total_unik_harian', '-')} hari.",
-        f"Uji Grubbs Tahunan: {(osum.get('grubbs') or {}).get('kesimpulan', 'Tidak ada outlier tahunan ekstrem')}.",
-    ], font_pt=15)
-
-    # =========================================================================
-    # BAGIAN 9: UJI INDEPENDENSI
-    # =========================================================================
-    sl_ind = _new_slide(
-        "9. Uji Independensi Serial",
-        f"Pos Utama: {pos_utama}",
-        "Uji autokorelasi Lag-1 (Soewarno), Durbin-Watson, dan Wald-Wolfowitz Runs Test.",
-    )
-    _add_bullets(sl_ind, 0.7, 1.45, 11.9, 5.0, [
-        f"Autokorelasi Lag-1 (Soewarno): r1 = {res_independensi.get('r1_soewarno', '-')}, t-hitung = {res_independensi.get('t_hitung', '-')} (t-kritis = {res_independensi.get('t_kritis', '-')}).",
-        f"Statistik Durbin-Watson: {res_independensi.get('durbin_watson', '-')}.",
-        f"Wald-Wolfowitz Runs Test: runs = {res_independensi.get('runs_count', '-')}, p-value = {res_independensi.get('p_runs', '-')}.",
-        f"Kesimpulan Independensi: {res_independensi.get('kesimpulan', '-')}.",
-    ], font_pt=15)
-
-    # =========================================================================
-    # BAGIAN 10: HOMOGENITAS (RAPS + 6 UJI)
-    # =========================================================================
-    _add_chart_slide("raps", f"10. Uji Homogenitas: Kurva RAPS - {pos_utama}")
-
-    sl_hom = _new_slide(
-        "10. Uji Homogenitas (6 Uji Statistik)",
-        f"Klasifikasi: {homog_status}",
-        "Hasil evaluasi homogenitas data tahunan menggunakan F-Test, t-Test, Pettitt, SNHT, Buishand Range, dan Von Neumann.",
-    )
-    daftar_uji = res_homogenitas.get("daftar_uji") or []
-    if daftar_uji:
-        _add_table_chunk(sl_hom, pd.DataFrame(daftar_uji).head(8), 0.5, 1.35, 12.3, font_pt=11)
+    if tr_m.get("valid"):
+        _add_bullets(sl_tr, 0.5, 1.3, 5.4, 5.4, [
+            "Rumus: Rsp = 1 - 6*SUM(Di^2)/(n*(n^2-1)), tt = Rsp*SQRT((n-2)/(1-Rsp^2))",
+            f"n = {tr_m['n']} tahun (v = {tr_m['v']})",
+            f"Rsp = {tr_m['Rsp']:.4f} | tt = {tr_m['tt_str']}",
+            f"Batas kritis t: [{tr_m['t_kritis_bawah']:.4f}, {tr_m['t_kritis_atas']:.4f}]",
+            f"Kesimpulan: {tr_m['kesimpulan']}",
+        ], font_pt=12)
     else:
-        _add_bullets(sl_hom, 0.7, 1.45, 11.9, 5.0, [f"Klasifikasi Homogenitas: {homog_status}"], font_pt=15)
+        _add_bullets(sl_tr, 0.5, 1.3, 5.4, 5.4, [tr_m.get("kesimpulan", "Uji trend tidak dapat dijalankan.")], font_pt=13)
+    if grafik_paths.get("modul1_trend") and Path(grafik_paths["modul1_trend"]).exists():
+        _add_image_fit(sl_tr, Path(grafik_paths["modul1_trend"]), 6.1, 1.3, 6.8, 5.2)
 
     # =========================================================================
-    # BAGIAN 11: REKAP, KESIMPULAN & LAMPIRAN
+    # BAGIAN 8: DETEKSI OUTLIER (WRC 1981 - MODUL 1 BAB 3.1)
+    # =========================================================================
+    out_m = (modul1_res or {}).get("outlier", {})
+    sl_out = _new_slide(
+        "8. Uji Outlier Water Resources Council (1981) — Modul 1",
+        f"Pos Utama: {pos_utama} | {out_m.get('jenis_pemeriksaan', 'Bab 3.1 Modul 1')}",
+        (
+            "Rumus Modul 1 Bab 3.1: y_i = log10(HHMT_i); Y_H = ybar + Kn*Sy; Y_L = ybar - Kn*Sy; "
+            "batas (mm) = 10^Y; Kn dari Tabel 3.1 WRC (1981). Aturan: Cs > +0.4 periksa atas saja; "
+            "Cs < -0.4 periksa bawah saja; -0.4 <= Cs <= +0.4 periksa keduanya."
+        ),
+    )
+    if out_m.get("valid"):
+        out_bullets = [
+            "Rumus: Y_H = ybar + Kn*Sy; Y_L = ybar - Kn*Sy (y = log10 HHMT)",
+            f"n = {out_m['n']} | ybar = {out_m['ybar']:.4f} | Sy = {out_m['Sy']:.4f} | Cs = {out_m['Cs']:.4f} | Kn = {out_m['Kn']:.4f}",
+            f"Batas bawah = {out_m['batas_bawah_mm']:.1f} mm | Batas atas = {out_m['batas_atas_mm']:.1f} mm",
+            f"Kesimpulan: {out_m['kesimpulan']}",
+        ]
+    else:
+        out_bullets = [out_m.get("kesimpulan", "Uji outlier tidak dapat dijalankan.")]
+    _add_bullets(sl_out, 0.5, 1.3, 5.4, 5.4, out_bullets, font_pt=12)
+    if grafik_paths.get("modul1_outlier") and Path(grafik_paths["modul1_outlier"]).exists():
+        _add_image_fit(sl_out, Path(grafik_paths["modul1_outlier"]), 6.1, 1.3, 6.8, 5.2)
+
+    # =========================================================================
+    # BAGIAN 9: UJI INDEPENDENSI (BOX-JENKINS - MODUL 1 BAB 3.4)
+    # =========================================================================
+    ind_m = (modul1_res or {}).get("independensi", {})
+    sl_ind = _new_slide(
+        "9. Uji Independensi Serial (Box-Jenkins r1) — Modul 1",
+        f"Pos Utama: {pos_utama} | Bab 3.4 Modul 1",
+        (
+            "Rumus Modul 1 Bab 3.4: r1 = SUM((xi-xbar)*(x_{i+1}-xbar)) / SUM((xi-xbar)^2). "
+            "Batas bawah L = (-1 - 1.96*SQRT(n-2))/(n-1); batas atas U = (-1 + 1.96*SQRT(n-2))/(n-1). "
+            "Kriteria: independen jika L < r1 < U."
+        ),
+    )
+    if ind_m.get("valid"):
+        ind_bullets = [
+            "Rumus: r1 = Cov_lag1 / Var; L, U = (-1 ± 1.96*SQRT(n-2))/(n-1)",
+            f"n = {ind_m['n']} (celah tahun = {ind_m.get('n_celah', 0)})",
+            f"r1 = {ind_m['r1']:.4f} | Batas [L, U] = [{ind_m['L']:.4f}, {ind_m['U']:.4f}]",
+            f"Kesimpulan: {ind_m['kesimpulan']}",
+        ]
+    else:
+        ind_bullets = [ind_m.get("kesimpulan", "Uji independensi tidak dapat dijalankan.")]
+    _add_bullets(sl_ind, 0.5, 1.3, 5.4, 5.4, ind_bullets, font_pt=12)
+    if grafik_paths.get("modul1_independensi") and Path(grafik_paths["modul1_independensi"]).exists():
+        _add_image_fit(sl_ind, Path(grafik_paths["modul1_independensi"]), 6.1, 1.3, 6.8, 5.2)
+
+    # =========================================================================
+    # BAGIAN 10: UJI STABILITAS VARIANS & MEAN (F & t - MODUL 1 BAB 3.3)
+    # =========================================================================
+    st_m = (modul1_res or {}).get("stabilitas", {})
+    sl_hom = _new_slide(
+        "10. Uji Stabilitas Varians (F) & Mean (t Pooled) — Modul 1",
+        f"Pos Utama: {pos_utama} | Bab 3.3 Modul 1",
+        (
+            "Rumus Modul 1 Bab 3.3: Split-half kronologis n1=floor(n/2), n2=n-n1. "
+            "Uji F: Ft = s1^2/s2^2 (dua sisi alpha=5%). Uji t pooled variance: "
+            "tt = (xbar1-xbar2)/SQRT((((n1-1)s1^2+(n2-1)s2^2)/(n1+n2-2))*(1/n1+1/n2)), v = n1+n2-2."
+        ),
+    )
+    if st_m.get("valid"):
+        st_bullets = [
+            f"Split-half: n1={st_m['n1']} (mean={st_m['mean1']:.1f}), n2={st_m['n2']} (mean={st_m['mean2']:.1f})",
+            f"Uji F: Ft = {st_m['Ft_str']}, kritis = [{st_m['F_kritis_bawah']:.3f}, {st_m['F_kritis_atas']:.3f}] -> {st_m['kesimpulan_f']}",
+            f"Uji t (pooled, v={st_m['v_t']}): tt = {st_m['tt']:.4f}, kritis = [{st_m['t_kritis_bawah']:.3f}, {st_m['t_kritis_atas']:.3f}] -> {st_m['kesimpulan_t']}",
+        ]
+    else:
+        st_bullets = [st_m.get("peringatan", "Uji stabilitas tidak dapat dijalankan.")]
+    _add_bullets(sl_hom, 0.5, 1.3, 5.4, 5.4, st_bullets, font_pt=12)
+    if grafik_paths.get("modul1_stabilitas") and Path(grafik_paths["modul1_stabilitas"]).exists():
+        _add_image_fit(sl_hom, Path(grafik_paths["modul1_stabilitas"]), 6.1, 1.3, 6.8, 5.2)
+
+    # =========================================================================
+    # BAGIAN 11: REKAP, KESIMPULAN MODUL 1 & LAMPIRAN UJI TAMBAHAN
     # =========================================================================
     if df_rekap_uji is not None and not df_rekap_uji.empty:
         for start_r in range(0, len(df_rekap_uji), 11):
             chunk = df_rekap_uji.iloc[start_r : start_r + 11]
             part_lbl = f" (Bagian {start_r // 11 + 1})" if len(df_rekap_uji) > 11 else ""
-            sl_t = _new_slide(f"11. Rekap Pengujian Statistik Lengkap{part_lbl}", pos_utama, "Rekapitulasi seluruh hasil uji statistik.")
+            sl_t = _new_slide(f"11. Rekap Uji Statistik Resmi Modul 1{part_lbl}", pos_utama, "Rekapitulasi seluruh hasil uji resmi Modul 1 - Analisis Curah Hujan.")
             _add_table_chunk(sl_t, chunk, 0.5, 1.3, 12.3, font_pt=11)
 
     sl10 = _new_slide(
-        "11. Kesimpulan & Rekomendasi",
+        "11. Kesimpulan & Rekomendasi (Modul 1)",
         f"Skor Akhir: {skor_total}/100 ({kategori})",
         kesimpulan_naratif,
     )
@@ -678,14 +788,27 @@ def susun_presentasi_pptx(
     short_bullets = [p[:180] + ("..." if len(p) > 180 else "") for p in paras[:6]]
     _add_bullets(sl10, 0.7, 1.4, 11.9, 5.2, short_bullets or ["Analisis selesai."], font_pt=14)
 
+    if config.TAMPILKAN_UJI_TAMBAHAN:
+        _add_chart_slide("raps", f"Lampiran Uji Tambahan (di luar Modul 1): Kurva RAPS - {pos_utama}")
+        if df_rekap_tambahan is not None and not df_rekap_tambahan.empty:
+            for start_r in range(0, len(df_rekap_tambahan), 10):
+                chunk = df_rekap_tambahan.iloc[start_r : start_r + 10]
+                part_lbl = f" (Bagian {start_r // 10 + 1})" if len(df_rekap_tambahan) > 10 else ""
+                sl_ut = _new_slide(
+                    f"Lampiran: Uji Tambahan (di luar Modul 1){part_lbl}",
+                    "Informasi tambahan — tidak memengaruhi skor maupun kesimpulan utama",
+                    "Mann-Kendall, IQR/MAD/Grubbs, Soewarno/Durbin-Watson/Runs Test, Pettitt, SNHT, Buishand, von Neumann, RAPS, dan DMC.",
+                )
+                _add_table_chunk(sl_ut, chunk, 0.5, 1.3, 12.3, font_pt=10)
+
     sl11 = _new_slide(
         "Lampiran: Metodologi & Daftar Berkas",
         nama_proses,
         "Daftar berkas keluaran dan ringkasan ambang batas metodologi.",
     )
     app_bullets = [
-        "Batas toleransi data hilang tahunan: 20% | Ambang hujan ekstrem harian: 150 mm.",
-        "Uji konsistensi: Kurva Massa Ganda (Chow Test) & RAPS (Buishand 1982, alpha = 0.05).",
+        "Standar resmi: Modul 1 - Analisis Curah Hujan (Balai Teknik Bendungan) & WRC (1981), alpha = 0.05.",
+        "Batas toleransi data hilang tahunan: 20% | Ambang HHMT minimal: 50 mm | Ekstrem harian: 150 mm.",
         "Uji jarak antar pos: Haversine (R = 6371.0088 km).",
     ]
     if output_files_list:
@@ -739,6 +862,7 @@ def build_ppt_from_existing_process(proc_dir: Path) -> Dict[str, Any]:
     df_hhmb = pd.DataFrame()
     df_dup_bulanan_antar_pos = pd.DataFrame()
     df_rekap = pd.DataFrame()
+    df_rekap_tambahan = pd.DataFrame()
     df_sp = pd.DataFrame()
     if excel_files:
         xl = pd.ExcelFile(excel_files[0])
@@ -752,6 +876,8 @@ def build_ppt_from_existing_process(proc_dir: Path) -> Dict[str, Any]:
             df_dup_bulanan_antar_pos = xl.parse("Duplikat_Bulanan_Antar_Pos")
         if "Rekap_Uji_Statistik" in xl.sheet_names:
             df_rekap = xl.parse("Rekap_Uji_Statistik")
+        if "Uji_Tambahan_Non_Modul1" in xl.sheet_names:
+            df_rekap_tambahan = xl.parse("Uji_Tambahan_Non_Modul1")
         if "Korelasi_Spearman_Pos" in xl.sheet_names:
             df_sp = xl.parse("Korelasi_Spearman_Pos")
 
@@ -762,6 +888,12 @@ def build_ppt_from_existing_process(proc_dir: Path) -> Dict[str, Any]:
                 key = png.stem.replace("grafik_", "")
                 if key == "matriks_jarak":
                     continue
+                if key == "heatmap_pos_utama_mentah":
+                    key = "heatmap_mentah"
+                elif key == "heatmap_pos_utama_pipeline":
+                    key = "heatmap_pipeline"
+                elif key == "heatmap_pos_utama_selisih":
+                    key = "heatmap_selisih"
                 grafik_paths[key] = png
 
     out_ppt = proc_dir / "presentasi" / f"{proc_dir.name}.pptx"
@@ -790,4 +922,5 @@ def build_ppt_from_existing_process(proc_dir: Path) -> Dict[str, Any]:
         output_files_list=[f.name for f in excel_files],
         df_hhmb=df_hhmb,
         df_duplikat_bulanan_antar_pos=df_dup_bulanan_antar_pos,
+        df_rekap_tambahan=df_rekap_tambahan,
     )

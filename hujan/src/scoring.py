@@ -7,6 +7,7 @@ dan kesimpulan naratif otomatis berbasis bukti hidrologis nyata.
 from typing import Dict, List, Tuple, Optional, Any
 import numpy as np
 import pandas as pd
+import config
 
 
 def hitung_skor_kualitas_transparan(
@@ -440,6 +441,368 @@ def bangun_kesimpulan_naratif_lengkap(
         paragraf.append(
             f"**Rekomendasi:** Dataset pos {pos_utama} tidak disarankan untuk digunakan langsung tanpa rekonstruksi "
             f"data atau penggantian stasiun referensi."
+        )
+
+    return "\n\n".join(paragraf)
+
+
+# ==============================================================================
+# SKORING, REKAP, DAN KESIMPULAN RESMI BERBASIS MODUL 1
+# ==============================================================================
+
+def hitung_skor_kualitas_modul1(
+    pos_utama: str,
+    pos_pembanding: List[str],
+    df_harian: pd.DataFrame,
+    modul1_res: Dict[str, Any],
+    negatif_count: int,
+    duplikat_count: int,
+    ekstrem_unverified_count: int,
+    bulan_dicurigai_count: int,
+) -> Tuple[Dict[str, Any], pd.DataFrame]:
+    """
+    Menghitung skor mutu data (0 - 100) dengan bobot resmi Modul 1 di config.py:
+    - Kelengkapan Pos Utama (20%) & Pembanding (10%)
+    - Validitas Fisik & Anomali (20%)
+    - Uji Outlier WRC 1981 (10%)
+    - Uji Trend Spearman Modul 1 (10%)
+    - Uji Stabilitas Varians & Mean F & t (15%)
+    - Uji Independensi Box-Jenkins r1 (15%)
+    Uji Tambahan (RAPS/DMC, Mann-Kendall, Pettitt, dll.) TIDAK masuk skor.
+    """
+    bobot = config.BOBOT_SKOR_MODUL1
+    s_u = df_harian[pos_utama]
+    pct_u = (s_u.notna().sum() / len(s_u)) if len(s_u) > 0 else 0.0
+
+    pct_pb_list = []
+    for p in pos_pembanding:
+        s_p = df_harian[p]
+        pct_pb_list.append((s_p.notna().sum() / len(s_p)) if len(s_p) > 0 else 0.0)
+    pct_pb_mean = float(np.mean(pct_pb_list)) if pct_pb_list else 0.0
+
+    skor_kelengkapan_u = round(pct_u * bobot["kelengkapan_utama"], 1)
+    skor_kelengkapan_pb = round(pct_pb_mean * bobot["kelengkapan_pembanding"], 1)
+
+    # Validitas Fisik (Maks 20)
+    penalti_fisik = 0.0
+    alasan_fisik = []
+    if negatif_count > 0:
+        penalti_fisik += min(5.0, negatif_count * 2.0)
+        alasan_fisik.append(f"{negatif_count} data negatif")
+    if duplikat_count > 0:
+        penalti_fisik += min(4.0, duplikat_count * 0.5)
+        alasan_fisik.append(f"{duplikat_count} run identik")
+    if ekstrem_unverified_count > 0:
+        penalti_fisik += min(4.0, ekstrem_unverified_count * 1.0)
+        alasan_fisik.append(f"{ekstrem_unverified_count} ekstrem tak terkonfirmasi")
+    if bulan_dicurigai_count > 0:
+        penalti_fisik += min(6.0, bulan_dicurigai_count * 2.0)
+        alasan_fisik.append(f"{bulan_dicurigai_count} bulan dicurigai nol palsu")
+    skor_fisik = round(max(0.0, bobot["validitas_fisik"] - penalti_fisik), 1)
+
+    # Outlier WRC (10)
+    res_out = modul1_res.get("outlier", {})
+    st_out = res_out.get("status_skor", "tidak_dapat_diuji")
+    skor_outlier = float(config.SKOR_OUTLIER_MODUL1.get(st_out, 5.0))
+    alasan_out = res_out.get("kesimpulan", "Uji outlier tidak dapat dijalankan.")
+
+    # Trend Spearman (10)
+    res_tr = modul1_res.get("trend", {})
+    st_tr = res_tr.get("status_skor", "tidak_dapat_diuji")
+    skor_trend = float(config.SKOR_TREND_MODUL1.get(st_tr, 5.0))
+    alasan_trend = res_tr.get("kesimpulan", "Uji trend tidak dapat dijalankan.")
+
+    # Stabilitas F & t (15)
+    res_st = modul1_res.get("stabilitas", {})
+    st_stab = res_st.get("status_skor", "tidak_dapat_diuji")
+    skor_stabilitas = float(config.SKOR_STABILITAS_MODUL1.get(st_stab, 7.5))
+    if res_st.get("valid"):
+        alasan_stab = f"Uji F: {res_st.get('kesimpulan_f')}; Uji t: {res_st.get('kesimpulan_t')}"
+    else:
+        alasan_stab = res_st.get("peringatan") or "Uji stabilitas tidak dapat dijalankan."
+
+    # Independensi r1 (15)
+    res_ind = modul1_res.get("independensi", {})
+    st_ind = res_ind.get("status_skor", "n_kecil")
+    skor_indep = float(config.SKOR_INDEPENDENSI_MODUL1.get(st_ind, 10.0))
+    alasan_indep = res_ind.get("kesimpulan", "Uji independensi tidak dapat dijalankan.")
+
+    total_skor = round(
+        skor_kelengkapan_u
+        + skor_kelengkapan_pb
+        + skor_fisik
+        + skor_outlier
+        + skor_trend
+        + skor_stabilitas
+        + skor_indep,
+        1,
+    )
+
+    if total_skor >= 80.0:
+        label = "Layak"
+        warna = "#28a745"
+        kategori_desc = "Memenuhi seluruh kriteria mutu dan asumsi dasar hidrologi Modul 1."
+    elif total_skor >= 60.0:
+        label = "Layak dengan Koreksi"
+        warna = "#ffc107"
+        kategori_desc = "Dapat digunakan dengan verifikasi/koreksi pada periode anomali atau outlier."
+    else:
+        label = "Tidak Layak"
+        warna = "#dc3545"
+        kategori_desc = "Tingkat ketidaklengkapan, anomali, atau pelanggaran asumsi terlalu tinggi."
+
+    tabel_skor = pd.DataFrame([
+        {
+            "Komponen Evaluasi": "Kelengkapan Pos Utama",
+            "Bobot Maks": f"{bobot['kelengkapan_utama']:.0f}%",
+            "Nilai Tercapai": f"{skor_kelengkapan_u} / {bobot['kelengkapan_utama']:.0f}",
+            "Dasar Penilaian / Alasan Penalti": f"Terisi {pct_u*100:.1f}% dari kalender harian",
+        },
+        {
+            "Komponen Evaluasi": "Kelengkapan Pos Pembanding",
+            "Bobot Maks": f"{bobot['kelengkapan_pembanding']:.0f}%",
+            "Nilai Tercapai": f"{skor_kelengkapan_pb} / {bobot['kelengkapan_pembanding']:.0f}",
+            "Dasar Penilaian / Alasan Penalti": f"Rerata terisi {pct_pb_mean*100:.1f}%",
+        },
+        {
+            "Komponen Evaluasi": "Validitas Fisik & Kejadian Ekstrem",
+            "Bobot Maks": f"{bobot['validitas_fisik']:.0f}%",
+            "Nilai Tercapai": f"{skor_fisik} / {bobot['validitas_fisik']:.0f}",
+            "Dasar Penilaian / Alasan Penalti": "; ".join(alasan_fisik) if alasan_fisik else "Tidak ada anomali fisik negatif/duplikat/ekstrem",
+        },
+        {
+            "Komponen Evaluasi": "Uji Outlier (WRC 1981)",
+            "Bobot Maks": f"{bobot['outlier_wrc']:.0f}%",
+            "Nilai Tercapai": f"{skor_outlier} / {bobot['outlier_wrc']:.0f}",
+            "Dasar Penilaian / Alasan Penalti": alasan_out,
+        },
+        {
+            "Komponen Evaluasi": "Uji Trend (Spearman Modul 1)",
+            "Bobot Maks": f"{bobot['trend_spearman']:.0f}%",
+            "Nilai Tercapai": f"{skor_trend} / {bobot['trend_spearman']:.0f}",
+            "Dasar Penilaian / Alasan Penalti": alasan_trend,
+        },
+        {
+            "Komponen Evaluasi": "Uji Stabilitas Varians & Mean (F & t)",
+            "Bobot Maks": f"{bobot['stabilitas_ft']:.0f}%",
+            "Nilai Tercapai": f"{skor_stabilitas} / {bobot['stabilitas_ft']:.0f}",
+            "Dasar Penilaian / Alasan Penalti": alasan_stab,
+        },
+        {
+            "Komponen Evaluasi": "Uji Independensi Serial (Box-Jenkins r1)",
+            "Bobot Maks": f"{bobot['independensi_r1']:.0f}%",
+            "Nilai Tercapai": f"{skor_indep} / {bobot['independensi_r1']:.0f}",
+            "Dasar Penilaian / Alasan Penalti": alasan_indep,
+        },
+        {
+            "Komponen Evaluasi": "TOTAL SKOR MUTU",
+            "Bobot Maks": "100%",
+            "Nilai Tercapai": f"{total_skor} / 100",
+            "Dasar Penilaian / Alasan Penalti": f"Klasifikasi Akhir: {label.upper()} ({kategori_desc})",
+        },
+    ])
+
+    skor_info = {
+        "pos": pos_utama,
+        "skor_total": total_skor,
+        "label": label,
+        "warna": warna,
+        "deskripsi": kategori_desc,
+        "penalti_fisik": penalti_fisik,
+        "alasan_fisik": alasan_fisik,
+        "rincian_komponen": {
+            "kelengkapan_utama": skor_kelengkapan_u,
+            "kelengkapan_pembanding": skor_kelengkapan_pb,
+            "validitas_fisik": skor_fisik,
+            "outlier_wrc": skor_outlier,
+            "trend_spearman": skor_trend,
+            "stabilitas_ft": skor_stabilitas,
+            "independensi_r1": skor_indep,
+        },
+    }
+    return skor_info, tabel_skor
+
+
+def buat_tabel_rekap_modul1(modul1_res: Dict[str, Any]) -> pd.DataFrame:
+    """
+    Menyusun tabel rekapitulasi RESMI keempat uji Modul 1 (WRC 1981, Spearman,
+    Stabilitas F & t, Independensi Box-Jenkins) dari SATU objek hasil.
+    """
+    rekap = []
+    out = modul1_res.get("outlier", {})
+    tr = modul1_res.get("trend", {})
+    st = modul1_res.get("stabilitas", {})
+    ind = modul1_res.get("independensi", {})
+
+    # 1. Outlier WRC 1981
+    if out.get("valid"):
+        rekap.append({
+            "Uji Statistik (Modul 1)": "1. Uji Outlier (WRC 1981)",
+            "Hipotesis / Kriteria": out.get("jenis_pemeriksaan", "-"),
+            "Statistik Uji": f"n={out['n']}, Cs={out['Cs']:.3f}, Kn={out['Kn']:.3f}",
+            "Nilai Batas / Kritis": f"Batas bawah={out['batas_bawah_mm']:.1f} mm; atas={out['batas_atas_mm']:.1f} mm",
+            "Keputusan": "Tidak Ada Outlier" if not out["daftar_outlier"] else f"{len(out['daftar_outlier'])} Outlier Terdeteksi",
+            "Makna Hidrologis": out.get("kesimpulan", "-"),
+        })
+    else:
+        rekap.append({
+            "Uji Statistik (Modul 1)": "1. Uji Outlier (WRC 1981)",
+            "Hipotesis / Kriteria": "Tabel 3.1 Kn (minimal n = 10)",
+            "Statistik Uji": f"n={out.get('n', 0)}",
+            "Nilai Batas / Kritis": "-",
+            "Keputusan": "Tidak Dapat Diuji",
+            "Makna Hidrologis": out.get("kesimpulan", "Uji outlier tidak dapat dijalankan."),
+        })
+
+    # 2. Trend Spearman
+    if tr.get("valid"):
+        rekap.append({
+            "Uji Statistik (Modul 1)": "2. Uji Trend (Spearman)",
+            "Hipotesis / Kriteria": f"t({tr['v']}, 2.5%) < tt < t({tr['v']}, 97.5%)",
+            "Statistik Uji": f"n={tr['n']}, Rsp={tr['Rsp']:.4f}, tt={tr['tt_str']}",
+            "Nilai Batas / Kritis": f"[{tr['t_kritis_bawah']:.4f}, {tr['t_kritis_atas']:.4f}] (v={tr['v']})",
+            "Keputusan": tr["kesimpulan"],
+            "Makna Hidrologis": "Seri stasioner terhadap waktu" if not tr["ada_trend"] else "Terdapat kecenderungan tren waktu",
+        })
+    else:
+        rekap.append({
+            "Uji Statistik (Modul 1)": "2. Uji Trend (Spearman)",
+            "Hipotesis / Kriteria": "Minimal n = 3",
+            "Statistik Uji": f"n={tr.get('n', 0)}",
+            "Nilai Batas / Kritis": "-",
+            "Keputusan": "Tidak Dapat Diuji",
+            "Makna Hidrologis": tr.get("kesimpulan", "-"),
+        })
+
+    # 3. Stabilitas Varians (F) & Mean (t)
+    if st.get("valid"):
+        rekap.append({
+            "Uji Statistik (Modul 1)": "3a. Uji Stabilitas Varians (Uji F)",
+            "Hipotesis / Kriteria": f"F(v1={st['v1']}, v2={st['v2']}) dua sisi alpha=5%",
+            "Statistik Uji": f"n1={st['n1']}, n2={st['n2']}, Ft={st['Ft_str']}",
+            "Nilai Batas / Kritis": f"[{st['F_kritis_bawah']:.4f}, {st['F_kritis_atas']:.4f}]",
+            "Keputusan": st["kesimpulan_f"],
+            "Makna Hidrologis": "Sebaran varians paruh awal & akhir konsisten" if st["stabil_varians"] else "Terjadi perubahan varians antar periode",
+        })
+        rekap.append({
+            "Uji Statistik (Modul 1)": "3b. Uji Stabilitas Mean (Uji t Pooled)",
+            "Hipotesis / Kriteria": f"t(v={st['v_t']}, 2.5%) < tt < t(v={st['v_t']}, 97.5%)",
+            "Statistik Uji": f"xbar1={st['mean1']:.1f}, xbar2={st['mean2']:.1f}, tt={st['tt']:.4f}",
+            "Nilai Batas / Kritis": f"[{st['t_kritis_bawah']:.4f}, {st['t_kritis_atas']:.4f}] (v={st['v_t']})",
+            "Keputusan": st["kesimpulan_t"],
+            "Makna Hidrologis": "Rata-rata HHMT stabil antar periode" if st["stabil_mean"] else "Terjadi pergeseran rata-rata HHMT",
+        })
+    else:
+        rekap.append({
+            "Uji Statistik (Modul 1)": "3. Uji Stabilitas Varians & Mean (F & t)",
+            "Hipotesis / Kriteria": "Minimal n = 4",
+            "Statistik Uji": f"n={st.get('n', 0)}",
+            "Nilai Batas / Kritis": "-",
+            "Keputusan": "Tidak Dapat Diuji",
+            "Makna Hidrologis": st.get("peringatan", "-"),
+        })
+
+    # 4. Independensi Box-Jenkins
+    if ind.get("valid"):
+        rekap.append({
+            "Uji Statistik (Modul 1)": "4. Uji Independensi (Box-Jenkins)",
+            "Hipotesis / Kriteria": "L < r1 < U (korelasi serial lag-1)",
+            "Statistik Uji": f"n={ind['n']}, r1={ind['r1']:.4f}",
+            "Nilai Batas / Kritis": f"L={ind['L']:.4f}, U={ind['U']:.4f}",
+            "Keputusan": ind["kesimpulan"],
+            "Makna Hidrologis": (
+                "Asumsi independensi terpenuhi untuk analisis frekuensi"
+                if ind["independen"]
+                else "Terindikasi autokorelasi antar tahun berurutan"
+            ),
+        })
+    else:
+        rekap.append({
+            "Uji Statistik (Modul 1)": "4. Uji Independensi (Box-Jenkins)",
+            "Hipotesis / Kriteria": "Minimal n = 3",
+            "Statistik Uji": f"n={ind.get('n', 0)}",
+            "Nilai Batas / Kritis": "-",
+            "Keputusan": "Tidak Dapat Diuji",
+            "Makna Hidrologis": ind.get("kesimpulan", "-"),
+        })
+
+    return pd.DataFrame(rekap)
+
+
+def bangun_kesimpulan_naratif_modul1(
+    pos_utama: str,
+    pos_pembanding: List[str],
+    skor_dict: Dict[str, Any],
+    modul1_res: Dict[str, Any],
+    negatif_count: int,
+    bulan_dicurigai_count: int,
+    n_tahun_efektif: int,
+) -> str:
+    """
+    Menyusun narasi kesimpulan resmi berbasis HANYA hasil Modul 1 (tanpa dipengaruhi
+    Uji Tambahan) dan tanpa karakter Markdown mentah ('**' atau '$').
+    """
+    label = skor_dict["label"]
+    skor = skor_dict["skor_total"]
+    alpha = modul1_res.get("alpha", config.DEFAULT_ALPHA)
+
+    out = modul1_res.get("outlier", {})
+    tr = modul1_res.get("trend", {})
+    st = modul1_res.get("stabilitas", {})
+    ind = modul1_res.get("independensi", {})
+
+    paragraf = []
+    paragraf.append(
+        f"Evaluasi kualitas data curah hujan pos {pos_utama} (Modul 1 - Analisis Curah Hujan, "
+        f"Balai Teknik Bendungan) menghasilkan skor kelayakan sebesar {skor}/100 dengan klasifikasi "
+        f"akhir {label.upper()} pada tingkat signifikansi alpha = {alpha:.2f}, dengan stasiun pembanding "
+        f"({', '.join(pos_pembanding)})."
+    )
+
+    bukti = []
+    bukti.append(f"Uji Outlier WRC (1981): {out.get('kesimpulan', '-')}")
+    bukti.append(f"Uji Trend Spearman: {tr.get('kesimpulan', '-')}")
+    if st.get("valid"):
+        bukti.append(f"Uji Stabilitas: {st.get('kesimpulan_f', '-')} dan {st.get('kesimpulan_t', '-')}")
+    else:
+        bukti.append(f"Uji Stabilitas: {st.get('peringatan', 'Tidak dapat diuji')}")
+    bukti.append(f"Uji Independensi (Box-Jenkins): {ind.get('kesimpulan', '-')}")
+    paragraf.append("Hasil keempat uji statistik resmi Modul 1 pada seri HHMT (>= 50 mm): " + "; ".join(bukti) + ".")
+
+    anomali_teks = []
+    if bulan_dicurigai_count > 0:
+        anomali_teks.append(f"ditemukan {bulan_dicurigai_count} bulan yang dicurigai nol palsu (bulan basah bercurah 0 mm)")
+    if negatif_count > 0:
+        anomali_teks.append(f"terdapat {negatif_count} entri data bernilai negatif")
+    if anomali_teks:
+        paragraf.append("Temuan anomali fisik harian: " + "; ".join(anomali_teks) + ".")
+    else:
+        paragraf.append("Tidak ditemukan anomali fisik harian berupa nilai negatif atau bulan nol palsu.")
+
+    catatan = list(modul1_res.get("peringatan", []))
+    if n_tahun_efektif < config.MIN_TAHUN_MODUL1:
+        msg_n = f"Panjang sampel tahunan efektif ({n_tahun_efektif} tahun) kurang dari 20 tahun sesuai syarat Modul 1, sehingga hasil uji statistik kurang andal."
+        if msg_n not in catatan:
+            catatan.append(msg_n)
+    if bulan_dicurigai_count > 0:
+        catatan.append("Adanya bulan basah bernilai 0 mm berisiko membiaskan total curah hujan tahunan.")
+    if catatan:
+        paragraf.append("Catatan Kehati-hatian: " + " ".join(catatan))
+
+    if label == "Layak":
+        paragraf.append(
+            f"Rekomendasi: Seri HHMT pos {pos_utama} layak digunakan untuk analisis hidrologi lanjutan "
+            "sesuai standar Modul 1."
+        )
+    elif label == "Layak dengan Koreksi":
+        paragraf.append(
+            f"Rekomendasi: Seri data pos {pos_utama} dapat digunakan dengan melakukan verifikasi atau koreksi "
+            "pada outlier atas maupun tahun dengan indikasi data kosong/anomali."
+        )
+    else:
+        paragraf.append(
+            f"Rekomendasi: Seri data pos {pos_utama} belum memenuhi syarat keandalan Modul 1 tanpa perbaikan "
+            "atau pemutakhiran data dasar."
         )
 
     return "\n\n".join(paragraf)

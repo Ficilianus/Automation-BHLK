@@ -17,12 +17,111 @@ DEFAULT_DATA_DIR = BASE_DIR / "hasil" / "gabungan"
 DEFAULT_OUTPUT_DIR = BASE_DIR / "hasil"
 
 # Ambang Batas Hidrologi Umum
-DEFAULT_ALPHA = 0.05                    # Tingkat signifikansi
+DEFAULT_ALPHA = 0.05                    # Tingkat signifikansi resmi (5%)
 AMBANG_EKSTREM_HARIAN = 150.0          # Batas hujan ekstrem fisik (mm/hari)
 BATAS_DATA_HILANG_TAHUNAN = 0.20        # Toleransi data hilang per tahun (20%)
 MIN_RUN_NILAI_IDENTIK = 3              # Minimal hari berturut-turut nilai sama > 0
 MIN_RUN_NILAI_NOL = 60                 # Minimal hari berturut-turut nilai 0
 AMBANG_MAD_Z = 3.5                     # Ambang batas Modified Z-score (Iglewicz & Hoaglin)
+
+# ==============================================================================
+# PARAMETER MODUL 1 - ANALISIS CURAH HUJAN (BALAI TEKNIK BENDUNGAN, PUPR)
+# ==============================================================================
+AMBANG_HHMT_MIN_MODUL1 = 50.0          # Nilai HHMT < 50 mm dibuang sebelum uji Modul 1
+MIN_TAHUN_MODUL1 = 20                  # Panjang data minimal yang direkomendasikan Modul 1
+MIN_TAHUN_OUTLIER_WRC = 10             # Minimal n untuk Tabel 3.1 Kn WRC (1981)
+MAX_TAHUN_OUTLIER_WRC = 140            # Maksimal n untuk Tabel 3.1 Kn WRC (1981)
+BATAS_SKEWNESS_WRC = 0.4               # Batas Cs untuk aturan uji outlier atas/bawah
+TAMPILKAN_UJI_TAMBAHAN = True          # Flag tampilkan/sembunyikan "Uji Tambahan (di luar Modul 1)"
+
+# Tabel 3.1 Kn Water Resources Council (1981), Bab 3.1 Modul 1
+TABEL_KN_WRC = {
+    10: 2.036, 11: 2.088, 12: 2.134, 13: 2.175, 14: 2.213,
+    15: 2.247, 16: 2.279, 17: 2.309, 18: 2.335, 19: 2.361,
+    20: 2.385, 21: 2.408, 22: 2.429, 23: 2.448, 24: 2.467,
+    25: 2.486, 26: 2.502, 27: 2.519, 28: 2.534, 29: 2.549,
+    30: 2.563, 31: 2.577, 32: 2.591, 33: 2.604, 34: 2.616,
+    35: 2.628, 36: 2.639, 37: 2.650, 38: 2.661, 39: 2.671,
+    40: 2.682, 41: 2.692, 42: 2.700, 43: 2.710, 44: 2.719,
+    45: 2.727, 46: 2.736, 47: 2.744, 48: 2.753, 49: 2.760,
+    50: 2.768, 55: 2.804, 60: 2.837, 65: 2.866, 70: 2.893,
+    75: 2.917, 80: 2.940, 85: 2.961, 90: 2.981, 95: 3.000,
+    100: 3.017, 110: 3.049, 120: 3.078, 130: 3.104, 140: 3.129,
+}
+
+
+def _verifikasi_tabel_kn_monoton() -> None:
+    keys = sorted(TABEL_KN_WRC.keys())
+    vals = [TABEL_KN_WRC[k] for k in keys]
+    for i in range(len(vals) - 1):
+        if not (vals[i] < vals[i + 1]):
+            raise ValueError(f"TABEL_KN_WRC tidak monoton naik pada n={keys[i]}->{keys[i+1]}")
+
+
+_verifikasi_tabel_kn_monoton()
+
+
+def get_kn_wrc(n: int) -> tuple[float | None, str]:
+    """
+    Mengambil nilai Kn dari Tabel 3.1 WRC (1981) dengan interpolasi linier
+    untuk n di antara titik tabel (10..140).
+    Mengembalikan (kn, status):
+    - status = 'ok' | 'interpolasi' | 'kurang_dari_10' | 'di_luar_tabel'
+    """
+    if n < MIN_TAHUN_OUTLIER_WRC:
+        return None, "kurang_dari_10"
+    if n > MAX_TAHUN_OUTLIER_WRC:
+        return None, "di_luar_tabel"
+    if n in TABEL_KN_WRC:
+        return float(TABEL_KN_WRC[n]), "ok"
+    keys = sorted(TABEL_KN_WRC.keys())
+    for i in range(len(keys) - 1):
+        n1, n2 = keys[i], keys[i + 1]
+        if n1 < n < n2:
+            k1, k2 = TABEL_KN_WRC[n1], TABEL_KN_WRC[n2]
+            kn = k1 + ((n - n1) / (n2 - n1)) * (k2 - k1)
+            return float(kn), "interpolasi"
+    return None, "di_luar_tabel"
+
+
+# ==============================================================================
+# BOBOT & SKOR MUTU DATA BERBASIS MODUL 1 (TOTAL = 100)
+# ==============================================================================
+BOBOT_SKOR_MODUL1 = {
+    "kelengkapan_utama": 20.0,
+    "kelengkapan_pembanding": 10.0,
+    "validitas_fisik": 20.0,
+    "outlier_wrc": 10.0,
+    "trend_spearman": 10.0,
+    "stabilitas_ft": 15.0,
+    "independensi_r1": 15.0,
+}
+
+SKOR_OUTLIER_MODUL1 = {
+    "tidak_ada": 10.0,
+    "hanya_bawah": 8.0,
+    "atas_belum_verifikasi": 5.0,
+    "tidak_dapat_diuji": 5.0,
+}
+
+SKOR_TREND_MODUL1 = {
+    "tidak_ada_trend": 10.0,
+    "ada_trend": 4.0,
+    "tidak_dapat_diuji": 5.0,
+}
+
+SKOR_STABILITAS_MODUL1 = {
+    "lolos_keduanya": 15.0,
+    "lolos_satu": 9.0,
+    "gagal_keduanya": 4.0,
+    "tidak_dapat_diuji": 7.5,
+}
+
+SKOR_INDEPENDENSI_MODUL1 = {
+    "lolos": 15.0,
+    "gagal": 7.0,
+    "n_kecil": 10.0,
+}
 
 # Random state untuk reproducibility
 RANDOM_STATE = 42

@@ -130,6 +130,15 @@
                 </button>
               </div>
 
+              <!-- Filter DAS (paling atas, berlaku untuk semua mode) -->
+              <div class="flex flex-col gap-1.5 pb-2 border-b border-surface-container">
+                <label class="font-label-md font-semibold text-on-surface flex items-center justify-between">
+                  <span>Filter DAS (Folder Dataset)</span>
+                  <span id="das-hint" class="text-xs text-secondary font-code-sm">Memuat DAS...</span>
+                </label>
+                <select id="hujan-das-filter" class="w-full bg-surface-container-low px-3 py-2 rounded-lg text-sm font-semibold text-primary border border-outline-variant focus:outline-none focus:border-secondary"></select>
+              </div>
+
               <!-- Nama Proses Analisis (wajib untuk analisis/full) -->
               <div id="sec-nama-proses" class="flex flex-col gap-2">
                 <label class="font-label-md font-semibold text-on-surface flex items-center gap-1">
@@ -256,6 +265,22 @@
                     <div class="text-xs text-on-surface-variant">Disimpan di <code class="font-code-sm">presentasi/&lt;nama_proses&gt;.pptx</code></div>
                   </div>
                 </label>
+
+                <label class="flex items-center gap-2.5 p-2.5 rounded-lg bg-surface-container-low cursor-pointer text-sm">
+                  <input id="hujan-buang-outlier-atas" type="checkbox" class="accent-secondary" />
+                  <div>
+                    <div class="font-semibold text-primary">Buang outlier atas yang tidak terverifikasi</div>
+                    <div class="text-xs text-on-surface-variant">Opsional Modul 1 WRC (1981); default dipertahankan untuk verifikasi</div>
+                  </div>
+                </label>
+
+                <label class="flex items-center gap-2.5 p-2.5 rounded-lg bg-surface-container-low cursor-pointer text-sm">
+                  <input id="hujan-heatmap-pembanding" type="checkbox" class="accent-secondary" />
+                  <div>
+                    <div class="font-semibold text-primary">Buat juga heatmap untuk Pos Pembanding</div>
+                    <div class="text-xs text-on-surface-variant">Opsional Versi A &amp; B per pos pembanding (default hanya Pos Utama)</div>
+                  </div>
+                </label>
               </div>
 
               <button id="btn-run-hujan" type="button" class="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-tertiary-fixed hover:bg-tertiary-fixed-dim text-on-tertiary-fixed font-label-md font-bold shadow-sm transition-colors">
@@ -265,8 +290,41 @@
             </div>
           </div>
 
-          <!-- Right: Live Process View -->
+          <!-- Right: Live Process View & Peta Indonesia -->
           <div class="col-span-12 xl:col-span-7 flex flex-col gap-space-lg">
+            <!-- Peta Indonesia Interaktif Offline (tampil di Analisis 10 Tahap & Jalankan Seluruh Alur) -->
+            <div id="indonesia-map-card" class="bg-surface-container-lowest rounded-2xl shadow-sm p-space-lg flex flex-col gap-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="font-headline-md font-bold text-primary flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-[20px] text-secondary">map</span>
+                    <span>Peta Sebaran Pos Hujan Indonesia (Offline)</span>
+                  </h3>
+                  <div class="text-xs text-on-surface-variant">Klik titik untuk pilih/lepas Pos Pembanding, atau tahan Shift+Klik untuk jadikan Pos Utama.</div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button id="btn-map-zoom-fit" type="button" class="px-2.5 py-1 rounded-lg bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-primary">Zoom ke Pos</button>
+                  <button id="btn-map-reset" type="button" class="px-2.5 py-1 rounded-lg bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-secondary">Reset Indonesia</button>
+                </div>
+              </div>
+
+              <div class="relative w-full rounded-xl overflow-hidden border border-outline-variant/40 bg-[#EAF2FB]">
+                <svg id="indonesia-map-svg" viewBox="0 0 940 380" class="w-full h-64 md:h-72 block select-none"></svg>
+                <div id="map-tooltip" class="hidden absolute pointer-events-none bg-primary text-white text-xs px-2.5 py-1.5 rounded-lg shadow-md z-10 leading-snug"></div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div class="flex flex-wrap items-center gap-3">
+                  <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-[#FACC15] border-2 border-[#1E3A8A] inline-block"></span>Pos Utama</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-[#2563EB] inline-block"></span>Pos Pembanding</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-[#64748B] inline-block"></span>Pos Lain</span>
+                </div>
+                <span id="map-coord-summary" class="font-code-sm text-on-surface-variant">-</span>
+              </div>
+
+              <div id="map-missing-coords" class="hidden text-xs bg-tertiary-fixed/30 text-on-tertiary-fixed px-3 py-2 rounded-lg"></div>
+            </div>
+
             <div id="hujan-process-panel" class="bg-surface-container-lowest rounded-2xl shadow-lg p-space-xl flex flex-col gap-space-lg relative overflow-hidden">
               <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-secondary via-tertiary-container to-secondary"></div>
               <div class="flex flex-wrap items-center justify-between gap-4">
@@ -364,10 +422,14 @@
   <script>
     (function () {
       let currentMode = "analisis";
+      let currentDas = "";
+      let dasList = [];
       let sourcesData = [];
-      let stationsInfo = { stations: [] };
+      let stationsInfo = { stations: [], station_meta: [] };
       let selectedPembanding = new Set();
       let manualCoords = {};
+      let indonesiaGeoJson = null;
+      let mapZoomMode = "fit"; // "fit" | "indonesia"
 
       document.getElementById("btn-open-hasil").addEventListener("click", () => HidroApp.openFolder("hujan"));
 
@@ -451,7 +513,7 @@
           return;
         }
         try {
-          const res = await HidroApp.apiRequest(`/api/hujan/coordinates?stations=${encodeURIComponent(active.join(","))}`);
+          const res = await HidroApp.apiRequest(`/api/hujan/coordinates?stations=${encodeURIComponent(active.join(","))}&das=${encodeURIComponent(currentDas)}`);
           const rows = res.coordinates || [];
           tbody.innerHTML = rows.map((c) => {
             const ov = manualCoords[c.pos] || {};
@@ -476,6 +538,7 @@
               manualCoords[pos] = manualCoords[pos] || {};
               const v = inp.value.trim();
               manualCoords[pos][axis] = v === "" ? null : Number(v);
+              renderIndonesiaMap();
             });
           });
         } catch (err) {
@@ -503,6 +566,7 @@
         secYears.classList.toggle("hidden", mode !== "gabung" && mode !== "full");
         secYears.classList.toggle("grid", mode === "gabung" || mode === "full");
         secAnalisis.classList.toggle("hidden", mode === "gabung" || mode === "cek");
+        document.getElementById("indonesia-map-card").classList.toggle("hidden", mode === "gabung" || mode === "cek");
 
         const labels = {
           gabung: "Jalankan Olah & Gabung Data",
@@ -586,13 +650,185 @@
           : "-";
 
         loadCoordinatesPreview();
+        renderIndonesiaMap();
+      }
+
+      async function ensureGeoJson() {
+        if (indonesiaGeoJson) return indonesiaGeoJson;
+        try {
+          const resp = await fetch("/static/assets/indonesia.geojson");
+          if (resp.ok) indonesiaGeoJson = await resp.json();
+        } catch {
+          indonesiaGeoJson = null;
+        }
+        return indonesiaGeoJson;
+      }
+
+      async function renderIndonesiaMap() {
+        const svg = document.getElementById("indonesia-map-svg");
+        if (!svg) return;
+        const geo = await ensureGeoJson();
+        const meta = stationsInfo.station_meta || [];
+        const posUtama = document.getElementById("hujan-pos-utama").value;
+        const mainMeta = meta.find((m) => m.pos === posUtama);
+        const mainDas = mainMeta ? mainMeta.das : currentDas;
+
+        const points = [];
+        const missing = [];
+        meta.forEach((m) => {
+          const ov = manualCoords[m.pos] || {};
+          const lat = ov.lat !== undefined && ov.lat !== null ? ov.lat : m.lat;
+          const lon = ov.lon !== undefined && ov.lon !== null ? ov.lon : m.lon;
+          if (lat !== null && lat !== undefined && lon !== null && lon !== undefined && !Number.isNaN(Number(lat)) && !Number.isNaN(Number(lon))) {
+            points.push({ pos: m.pos, das: m.das, lat: Number(lat), lon: Number(lon) });
+          } else {
+            missing.push(m.pos);
+          }
+        });
+
+        const missingBox = document.getElementById("map-missing-coords");
+        if (missing.length) {
+          missingBox.classList.remove("hidden");
+          missingBox.textContent = `Koordinat belum tersedia (${missing.length} pos): ${missing.join(", ")}`;
+        } else {
+          missingBox.classList.add("hidden");
+        }
+        document.getElementById("map-coord-summary").textContent = `${points.length} titik berkoordinat | DAS: ${currentDas === "__all__" ? "Semua DAS" : currentDas}`;
+
+        // Tentukan bounding box (Indonesia penuh atau zoom ke sebaran titik)
+        const W = 940, H = 380;
+        let minLon = 94.5, maxLon = 141.5, minLat = -11.5, maxLat = 6.5;
+        if (mapZoomMode === "fit" && points.length > 0) {
+          const lons = points.map((p) => p.lon);
+          const lats = points.map((p) => p.lat);
+          const rawMinLon = Math.min(...lons), rawMaxLon = Math.max(...lons);
+          const rawMinLat = Math.min(...lats), rawMaxLat = Math.max(...lats);
+          const padLon = Math.max((rawMaxLon - rawMinLon) * 0.45, 0.8);
+          const padLat = Math.max((rawMaxLat - rawMinLat) * 0.45, 0.45);
+          minLon = rawMinLon - padLon;
+          maxLon = rawMaxLon + padLon;
+          minLat = rawMinLat - padLat;
+          maxLat = rawMaxLat + padLat;
+          // Jaga rasio aspek equirectangular agar pulau tidak gepeng
+          const targetRatio = W / H;
+          const curSpanLon = maxLon - minLon;
+          const curSpanLat = maxLat - minLat;
+          if (curSpanLon / curSpanLat < targetRatio) {
+            const extra = (curSpanLat * targetRatio - curSpanLon) / 2;
+            minLon -= extra; maxLon += extra;
+          } else {
+            const extra = (curSpanLon / targetRatio - curSpanLat) / 2;
+            minLat -= extra; maxLat += extra;
+          }
+        }
+
+        const projX = (lon) => ((lon - minLon) / (maxLon - minLon)) * W;
+        const projY = (lat) => ((maxLat - lat) / (maxLat - minLat)) * H;
+
+        let html = `<rect x="0" y="0" width="${W}" height="${H}" fill="#E6F0FA"/>`;
+        if (geo && Array.isArray(geo.features)) {
+          geo.features.forEach((feat) => {
+            const geom = feat.geometry || {};
+            const polys = geom.type === "Polygon" ? [geom.coordinates] : (geom.type === "MultiPolygon" ? geom.coordinates : []);
+            polys.forEach((poly) => {
+              poly.forEach((ring) => {
+                const d = ring.map((pt, idx) => `${idx === 0 ? "M" : "L"}${projX(pt[0]).toFixed(1)},${projY(pt[1]).toFixed(1)}`).join(" ") + " Z";
+                html += `<path d="${d}" fill="#D9E8D5" stroke="#8FA89B" stroke-width="0.9"/>`;
+              });
+            });
+          });
+        }
+
+        // Gambar titik-titik pos hujan
+        points.forEach((pt) => {
+          const isMain = pt.pos === posUtama;
+          const isPb = selectedPembanding.has(pt.pos);
+          const dimmed = currentDas === "__all__" && mainDas && pt.das !== mainDas && !isMain && !isPb;
+          const cx = projX(pt.lon).toFixed(1);
+          const cy = projY(pt.lat).toFixed(1);
+          const r = isMain ? 7 : (isPb ? 5.5 : 4.5);
+          const fill = isMain ? "#FACC15" : (isPb ? "#2563EB" : "#64748B");
+          const stroke = isMain ? "#1E3A8A" : "#FFFFFF";
+          const sw = isMain ? 2.2 : 1.3;
+          const op = dimmed ? "0.35" : "0.95";
+          html += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" opacity="${op}" class="map-pt cursor-pointer" data-pos="${HidroApp.escapeHtml(pt.pos)}" data-das="${HidroApp.escapeHtml(pt.das || "")}" data-lat="${pt.lat}" data-lon="${pt.lon}"/>`;
+          if (isMain || points.length <= 15) {
+            html += `<text x="${cx}" y="${(Number(cy) - r - 3).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="${isMain ? "bold" : "normal"}" fill="#0F172A" opacity="${op}" class="pointer-events-none">${HidroApp.escapeHtml(pt.pos)}</text>`;
+          }
+        });
+
+        svg.innerHTML = html;
+        const tooltip = document.getElementById("map-tooltip");
+        svg.querySelectorAll(".map-pt").forEach((el) => {
+          el.addEventListener("mouseenter", () => {
+            tooltip.innerHTML = `<strong>${HidroApp.escapeHtml(el.dataset.pos)}</strong> (${HidroApp.escapeHtml(el.dataset.das)})<br/>Lat: ${Number(el.dataset.lat).toFixed(4)}, Lon: ${Number(el.dataset.lon).toFixed(4)}`;
+            tooltip.style.left = `${Math.min(el.cx.baseVal.value + 10, svg.clientWidth - 180)}px`;
+            tooltip.style.top = `${Math.max(el.cy.baseVal.value - 38, 6)}px`;
+            tooltip.classList.remove("hidden");
+          });
+          el.addEventListener("mouseleave", () => tooltip.classList.add("hidden"));
+          el.addEventListener("click", (ev) => {
+            const p = el.dataset.pos;
+            const selUtama = document.getElementById("hujan-pos-utama");
+            if (ev.shiftKey) {
+              selUtama.value = p;
+              selectedPembanding.delete(p);
+              renderStations();
+            } else if (p !== selUtama.value) {
+              if (selectedPembanding.has(p)) selectedPembanding.delete(p);
+              else selectedPembanding.add(p);
+              renderStations();
+            }
+          });
+        });
+      }
+
+      async function loadDasList() {
+        const res = await HidroApp.apiRequest("/api/hujan/das");
+        dasList = res.das || [];
+        const selDas = document.getElementById("hujan-das-filter");
+        const prev = currentDas || selDas.value;
+        const opts = dasList.map((d) => `<option value="${HidroApp.escapeHtml(d.name)}">${HidroApp.escapeHtml(d.label)} (${d.pos_count} pos)</option>`);
+        opts.push(`<option value="__all__">Semua DAS (${res.total_pos || 0} pos)</option>`);
+        selDas.innerHTML = opts.join("");
+        if (prev && (dasList.some((d) => d.name === prev) || prev === "__all__")) {
+          selDas.value = prev;
+        } else if (dasList.length) {
+          selDas.value = dasList[0].name;
+        } else {
+          selDas.value = "__all__";
+        }
+        currentDas = selDas.value;
+        document.getElementById("das-hint").textContent = `${dasList.length} DAS`;
       }
 
       async function loadAllMetadata() {
         try {
+          await loadDasList();
           const [srcRes, stRes] = await Promise.all([
-            HidroApp.apiRequest("/api/hujan/sources"),
-            HidroApp.apiRequest("/api/hujan/stations?source=gabungan"),
+            HidroApp.apiRequest(`/api/hujan/sources?das=${encodeURIComponent(currentDas)}`),
+            HidroApp.apiRequest(`/api/hujan/stations?source=gabungan&das=${encodeURIComponent(currentDas)}`),
+          ]);
+          sourcesData = srcRes.sources || [];
+          stationsInfo = stRes;
+          selectedPembanding.clear();
+          renderFileList();
+          renderStations();
+        } catch (err) {
+          HidroApp.showToast(err.message, "error");
+        }
+      }
+
+      document.getElementById("hujan-das-filter").addEventListener("change", async (e) => {
+        currentDas = e.target.value;
+        if (currentDas && currentDas !== "__all__" && currentDas !== "(tanpa DAS)") {
+          document.getElementById("hujan-wilayah").value = `DAS ${currentDas}`;
+        }
+        selectedPembanding.clear();
+        try {
+          const [srcRes, stRes] = await Promise.all([
+            HidroApp.apiRequest(`/api/hujan/sources?das=${encodeURIComponent(currentDas)}`),
+            HidroApp.apiRequest(`/api/hujan/stations?source=gabungan&das=${encodeURIComponent(currentDas)}`),
           ]);
           sourcesData = srcRes.sources || [];
           stationsInfo = stRes;
@@ -601,7 +837,9 @@
         } catch (err) {
           HidroApp.showToast(err.message, "error");
         }
-      }
+      });
+      document.getElementById("btn-map-zoom-fit").addEventListener("click", () => { mapZoomMode = "fit"; renderIndonesiaMap(); });
+      document.getElementById("btn-map-reset").addEventListener("click", () => { mapZoomMode = "indonesia"; renderIndonesiaMap(); });
 
       document.querySelectorAll(".tab-btn").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
       document.getElementById("btn-refresh-hujan").addEventListener("click", loadAllMetadata);
@@ -639,9 +877,12 @@
 
         const payload = {
           mode: currentMode,
+          das: currentDas,
           nama_proses: document.getElementById("hujan-nama-proses").value,
           conflict_mode: conflictMode,
           buat_ppt: document.getElementById("hujan-buat-ppt").checked,
+          buang_outlier_atas: document.getElementById("hujan-buang-outlier-atas").checked,
+          heatmap_pos_pembanding: document.getElementById("hujan-heatmap-pembanding").checked,
           manual_coords: manualCoords,
           source_folder: currentMode === "gabung" ? "dataset_hujan" : "gabungan",
           raw_folder: "dataset_hujan",

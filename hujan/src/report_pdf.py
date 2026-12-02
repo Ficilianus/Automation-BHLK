@@ -180,7 +180,10 @@ def susun_laporan_pdf_lengkap(
     df_rekap_uji: pd.DataFrame,
     kesimpulan_naratif: str,
     grafik_paths: Dict[str, Path],
-    geo_info: Optional[Dict[str, Any]] = None
+    geo_info: Optional[Dict[str, Any]] = None,
+    modul1_res: Optional[Dict[str, Any]] = None,
+    heatmap_meta: Optional[Dict[str, Any]] = None,
+    df_rekap_tambahan: Optional[pd.DataFrame] = None,
 ):
     """Menyusun dokumen PDF resmi sesuai seluruh aturan perbaikan Bagian A dan Bagian B."""
 
@@ -266,8 +269,13 @@ def susun_laporan_pdf_lengkap(
     story.append(t_skor)
     story.append(Spacer(1, 0.3 * cm))
 
-    story.append(Paragraph("Tabel Rincian Penilaian Skor Transparan (A11):", h2_style))
+    story.append(Paragraph("Tabel Rincian Penilaian Skor Mutu Data (Standar Modul 1 - Analisis Curah Hujan):", h2_style))
     story.append(df_ke_platypus_table(tabel_skor, col_widths=[4.5*cm, 2.2*cm, 2.8*cm, 7.9*cm]))
+    story.append(Spacer(1, 0.15 * cm))
+    story.append(Paragraph(
+        "Sumber acuan utama: Modul 1 - Analisis Curah Hujan (Balai Teknik Bendungan, Kementerian PUPR) dan Water Resources Council (1981).",
+        callout_style,
+    ))
     story.append(PageBreak())
 
     # =========================================================================
@@ -292,12 +300,6 @@ def susun_laporan_pdf_lengkap(
         story.append(df_ke_platypus_table(df_bdk, col_widths=[2.5*cm, 1.5*cm, 1.5*cm, 2.8*cm, 2.8*cm, 3.5*cm, 2.8*cm]))
     else:
         story.append(Paragraph("<i>Tidak ditemukan bulan basah bernilai 0 mm atau pola nol palsu yang mencurigakan.</i>", body_style))
-
-    # A2: Tabel Sensitivitas
-    if df_sensitivitas is not None and not df_sensitivitas.empty:
-        story.append(Spacer(1, 0.3 * cm))
-        story.append(Paragraph("<b>Analisis Sensitivitas Eksklusi Tahun Dicurigai (A2):</b>", h2_style))
-        story.append(df_ke_platypus_table(df_sensitivitas, col_widths=[4.5*cm, 3.8*cm, 4.2*cm, 4.9*cm]))
 
     story.append(PageBreak())
 
@@ -389,14 +391,45 @@ def susun_laporan_pdf_lengkap(
         story.append(Image(str(grafik_paths["klimatologi"]), width=17.0 * cm, height=7.8 * cm))
         story.append(Spacer(1, 0.2 * cm))
 
-    if "heatmap" in grafik_paths and grafik_paths["heatmap"].exists():
-        story.append(Image(str(grafik_paths["heatmap"]), width=17.0 * cm, height=8.2 * cm))
+    story.append(Paragraph("<b>Perbandingan Heatmap Kelengkapan & Hujan Bulanan (Data Mentah vs Pipeline):</b>", h2_style))
+    hm_a_path = grafik_paths.get("heatmap_mentah")
+    hm_b_path = grafik_paths.get("heatmap_pipeline")
+    hm_sel_path = grafik_paths.get("heatmap_selisih")
+
+    if hm_a_path and Path(hm_a_path).exists() and hm_b_path and Path(hm_b_path).exists():
+        hm_imgs = [
+            [
+                Image(str(hm_a_path), width=8.5 * cm, height=4.4 * cm, kind="proportional"),
+                Image(str(hm_b_path), width=8.5 * cm, height=4.4 * cm, kind="proportional"),
+            ],
+            [
+                Paragraph(sanitasi_teks(
+                    f"<b>Versi A (Data Mentah):</b> {(heatmap_meta or {}).get('ket_a', 'Data sebelum pembersihan pipeline.')}"
+                ), body_style),
+                Paragraph(sanitasi_teks(
+                    f"<b>Versi B (Pipeline):</b> {(heatmap_meta or {}).get('ket_b', 'Data setelah pembersihan pipeline.')}"
+                ), body_style),
+            ],
+        ]
+        story.append(Table(hm_imgs, colWidths=[8.7 * cm, 8.7 * cm], style=[
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 2),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+        ]))
         story.append(Spacer(1, 0.2 * cm))
+
+    sel_info = (heatmap_meta or {}).get("selisih", {})
+    if hm_sel_path and Path(hm_sel_path).exists():
+        story.append(Paragraph("<b>Selisih Akibat Pipeline (Versi B - Versi A):</b>", h2_style))
+        story.append(Image(str(hm_sel_path), width=16.5 * cm, height=6.5 * cm, kind="proportional"))
+        story.append(Spacer(1, 0.15 * cm))
+    elif sel_info:
+        story.append(Paragraph(sanitasi_teks(f"<b>Selisih Pipeline:</b> {sel_info.get('pesan', 'Tidak ada perubahan akibat pipeline.')}"), body_style))
 
     story.append(Paragraph(sanitasi_teks(
         f"<b>Interpretasi Klimatologi:</b> Pola curah hujan pos {pos_utama} mencerminkan tipe monsunal dengan puncak basah "
-        f"pada November - April. Pada heatmap, kotak dengan garis tepi merah putus-putus menandai bulan basah bernilai 0 mm "
-        f"yang dicurigai sebagai nol palsu."
+        f"pada November - April. Skala warna kelengkapan (0-100%) dan curah hujan bulanan (0 s/d {(heatmap_meta or {}).get('vmax_gabungan', '-')} mm) "
+        f"disamakan antara Versi A dan Versi B agar perubahan akibat pembersihan pipeline dapat dibandingkan langsung."
     ), callout_style))
     story.append(PageBreak())
 
@@ -419,67 +452,175 @@ def susun_laporan_pdf_lengkap(
     story.append(PageBreak())
 
     # =========================================================================
-    # BAB 5: KURVA MASSA GANDA & RAPS (A6, A9)
+    # BAB 5: METODOLOGI & HASIL UJI STATISTIK RESMI (MODUL 1)
     # =========================================================================
-    story.append(Paragraph("5. UJI KONSISTENSI: KURVA MASSA GANDA & RAPS", h1_style))
-    story.append(HRFlowable(width="100%", thickness=1.0, color=colors.HexColor("#1A365D"), spaceAfter=6))
+    story.append(Paragraph("5. METODOLOGI & UJI STATISTIK RESMI (MODUL 1 - ANALISIS CURAH HUJAN)", h1_style))
+    story.append(HRFlowable(width="100%", thickness=1.2, color=colors.HexColor("#1A365D"), spaceAfter=6))
+    story.append(Paragraph(sanitasi_teks(
+        f"Pengujian statistik resmi mengikuti standar Modul 1 - Analisis Curah Hujan (Balai Teknik Bendungan, Kementerian PUPR) "
+        f"dan Water Resources Council (1981) pada seri HHMT tahunan urut kronologis dengan tingkat signifikansi alpha = {config.DEFAULT_ALPHA:.2f} (5%). "
+        f"Tahun dengan data hilang > {config.BATAS_DATA_HILANG_TAHUNAN * 100:.0f}% atau HHMT < {config.AMBANG_HHMT_MIN_MODUL1:.0f} mm disaring terlebih dahulu."
+    ), body_style))
 
-    if "massa_ganda_rasio" in grafik_paths and grafik_paths["massa_ganda_rasio"].exists():
-        story.append(Image(str(grafik_paths["massa_ganda_rasio"]), width=17.0 * cm, height=7.2 * cm))
-        story.append(Spacer(1, 0.2 * cm))
-
-    dmc_rows = [
-        [Paragraph("<b>Parameter Uji Konsistensi</b>", body_style), Paragraph("<b>Hasil Evaluasi</b>", body_style)],
-        [Paragraph("Kemiringan Keseluruhan (Slope)", body_style), Paragraph(str(dmc_dict.get("slope_keseluruhan", "-")), body_style)],
-        [Paragraph("Koefisien Determinasi (R<super>2</super>)", body_style), Paragraph(str(dmc_dict.get("r2_tunggal", "-")), body_style)],
-        [Paragraph("Uji Patahan Slope (Chow Test)", body_style), Paragraph(f"F = {dmc_dict.get('f_stat_patah', 0.0)} (p = {dmc_dict.get('p_value_patah', 1.0):.4f})", body_style)],
-        [Paragraph("Faktor Koreksi", body_style), Paragraph(sanitasi_teks(f"c = {dmc_dict.get('faktor_koreksi')}" if dmc_dict.get("ada_patahan") else "Tidak diperlukan koreksi (tidak ada patahan signifikan)"), body_style)],
-        [Paragraph("Rasio Rata-rata Tahunan", body_style), Paragraph(sanitasi_teks(dmc_dict.get("narasi_rasio", "-")), body_style)],
-        [Paragraph("Uji RAPS (Q & R)", body_style), Paragraph(sanitasi_teks(f"Q={res_raps.get('Q_stat')} (Q-crit: {res_raps.get('Q_kritis')}), R={res_raps.get('R_stat')} (R-crit: {res_raps.get('R_kritis')}) -> Status: {'KONSISTEN' if res_raps.get('konsisten') else 'PERLU KOREKSI'}"), body_style)]
+    # Ringkasan rumus teks rapi (tanpa LaTeX/Markdown mentah)
+    rumus_rows = [
+        [Paragraph("<b>Uji Modul 1</b>", body_style), Paragraph("<b>Rumus & Kriteria Resmi</b>", body_style)],
+        [Paragraph("1. Outlier (WRC 1981)", body_style), Paragraph("y_i = log10(HHMT_i); Y_H = ybar + Kn*Sy; Y_L = ybar - Kn*Sy; batas mm = 10^Y. Cs > +0.4 periksa atas; Cs < -0.4 periksa bawah; |Cs| <= 0.4 periksa keduanya.", body_style)],
+        [Paragraph("2. Trend (Spearman)", body_style), Paragraph("Rsp = 1 - 6*SUM(Di^2)/(n*(n^2-1)), Di = Kxi - Kyi; tt = Rsp*SQRT((n-2)/(1-Rsp^2)), v = n-2. Tidak ada trend jika t(v,2.5%) < tt < t(v,97.5%).", body_style)],
+        [Paragraph("3. Stabilitas (F & t)", body_style), Paragraph("Split-half kronologis (n1=floor(n/2), n2=n-n1). Ft = s1^2/s2^2 (dua sisi alpha=5%). tt memakai pooled variance, v = n1+n2-2.", body_style)],
+        [Paragraph("4. Independensi (Box-Jenkins)", body_style), Paragraph("r1 = SUM((xi-xbar)*(x_{i+1}-xbar)) / SUM((xi-xbar)^2). Batas L = (-1 - 1.96*SQRT(n-2))/(n-1), U = (-1 + 1.96*SQRT(n-2))/(n-1). Independen jika L < r1 < U.", body_style)],
     ]
-    story.append(Table(dmc_rows, colWidths=[6.5 * cm, 10.9 * cm], style=[
-        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F8FAFC")),
+    story.append(Table(rumus_rows, colWidths=[4.2 * cm, 13.2 * cm], style=[
+        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E2E8F0")),
         ("INNERGRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#CBD5E1")),
+        ("BOX", (0, 0), (-1, -1), 0.8, colors.HexColor("#94A3B8")),
         ("PADDING", (0, 0), (-1, -1), 4),
     ]))
+    story.append(Spacer(1, 0.25 * cm))
+
+    if modul1_res:
+        df_dib = modul1_res.get("df_tahun_dibuang")
+        story.append(Paragraph("<b>5.1 Penyaringan Seri HHMT & Tahun yang Dibuang:</b>", h2_style))
+        if df_dib is not None and not df_dib.empty:
+            story.append(df_ke_platypus_table(df_dib, col_widths=[2.5*cm, 3.0*cm, 3.2*cm, 8.7*cm]))
+        else:
+            story.append(Paragraph("<i>Seluruh tahun memenuhi syarat kelengkapan dan HHMT >= 50 mm.</i>", body_style))
+
+        for w_msg in modul1_res.get("peringatan", []):
+            story.append(Paragraph(sanitasi_teks(f"Peringatan: {w_msg}"), callout_style))
+
+        out_m = modul1_res.get("outlier", {})
+        story.append(Paragraph("<b>5.2 Hasil Uji Outlier (WRC 1981):</b>", h2_style))
+        if out_m.get("valid"):
+            df_out_tbl = pd.DataFrame([{
+                "n": out_m["n"], "ybar": f"{out_m['ybar']:.4f}", "Sy": f"{out_m['Sy']:.4f}",
+                "Cs": f"{out_m['Cs']:.4f}", "Kn": f"{out_m['Kn']:.4f}",
+                "Batas Bawah (mm)": f"{out_m['batas_bawah_mm']:.1f}",
+                "Batas Atas (mm)": f"{out_m['batas_atas_mm']:.1f}",
+                "Pemeriksaan": out_m["jenis_pemeriksaan"],
+            }])
+            story.append(df_ke_platypus_table(df_out_tbl))
+            if out_m.get("daftar_outlier"):
+                story.append(Spacer(1, 0.15 * cm))
+                story.append(df_ke_platypus_table(pd.DataFrame(out_m["daftar_outlier"])))
+        else:
+            story.append(Paragraph(sanitasi_teks(out_m.get("kesimpulan", "Uji outlier tidak dapat dijalankan.")), body_style))
+        if grafik_paths.get("modul1_outlier") and Path(grafik_paths["modul1_outlier"]).exists():
+            story.append(Spacer(1, 0.15 * cm))
+            story.append(Image(str(grafik_paths["modul1_outlier"]), width=16.0 * cm, height=7.2 * cm, kind="proportional"))
+
+        tr_m = modul1_res.get("trend", {})
+        story.append(Paragraph("<b>5.3 Hasil Uji Trend (Spearman):</b>", h2_style))
+        if tr_m.get("valid"):
+            df_tr_tbl = pd.DataFrame([{
+                "n": tr_m["n"], "Rsp": f"{tr_m['Rsp']:.4f}", "tt": tr_m["tt_str"], "v": tr_m["v"],
+                "t Kritis Bawah": f"{tr_m['t_kritis_bawah']:.4f}", "t Kritis Atas": f"{tr_m['t_kritis_atas']:.4f}",
+                "Kesimpulan": tr_m["kesimpulan"],
+            }])
+            story.append(df_ke_platypus_table(df_tr_tbl))
+        else:
+            story.append(Paragraph(sanitasi_teks(tr_m.get("kesimpulan", "-")), body_style))
+        if grafik_paths.get("modul1_trend") and Path(grafik_paths["modul1_trend"]).exists():
+            story.append(Spacer(1, 0.15 * cm))
+            story.append(Image(str(grafik_paths["modul1_trend"]), width=16.0 * cm, height=7.2 * cm, kind="proportional"))
+
+        st_m = modul1_res.get("stabilitas", {})
+        story.append(Paragraph("<b>5.4 Hasil Uji Stabilitas Varians (F) & Mean (t Pooled):</b>", h2_style))
+        if st_m.get("valid"):
+            df_st_tbl = pd.DataFrame([{
+                "n1 / n2": f"{st_m['n1']} / {st_m['n2']}",
+                "Mean 1 / 2": f"{st_m['mean1']:.1f} / {st_m['mean2']:.1f}",
+                "Var 1 / 2": f"{st_m['var1']:.1f} / {st_m['var2']:.1f}",
+                "Ft": st_m["Ft_str"],
+                "F Kritis": f"[{st_m['F_kritis_bawah']:.3f}, {st_m['F_kritis_atas']:.3f}]",
+                "tt": f"{st_m['tt']:.4f}",
+                "t Kritis": f"[{st_m['t_kritis_bawah']:.3f}, {st_m['t_kritis_atas']:.3f}]",
+                "Status": f"F: {st_m['kesimpulan_f']}; t: {st_m['kesimpulan_t']}",
+            }])
+            story.append(df_ke_platypus_table(df_st_tbl, font_size=7.0))
+        else:
+            story.append(Paragraph(sanitasi_teks(st_m.get("peringatan", "-")), body_style))
+        if grafik_paths.get("modul1_stabilitas") and Path(grafik_paths["modul1_stabilitas"]).exists():
+            story.append(Spacer(1, 0.15 * cm))
+            story.append(Image(str(grafik_paths["modul1_stabilitas"]), width=16.5 * cm, height=6.8 * cm, kind="proportional"))
+
+        ind_m = modul1_res.get("independensi", {})
+        story.append(Paragraph("<b>5.5 Hasil Uji Independensi (Box-Jenkins r1):</b>", h2_style))
+        if ind_m.get("valid"):
+            df_ind_tbl = pd.DataFrame([{
+                "n": ind_m["n"], "Celah Tahun": ind_m["n_celah"],
+                "r1": f"{ind_m['r1']:.4f}", "L": f"{ind_m['L']:.4f}", "U": f"{ind_m['U']:.4f}",
+                "Kesimpulan": ind_m["kesimpulan"],
+            }])
+            story.append(df_ke_platypus_table(df_ind_tbl))
+        else:
+            story.append(Paragraph(sanitasi_teks(ind_m.get("kesimpulan", "-")), body_style))
+        if grafik_paths.get("modul1_independensi") and Path(grafik_paths["modul1_independensi"]).exists():
+            story.append(Spacer(1, 0.15 * cm))
+            story.append(Image(str(grafik_paths["modul1_independensi"]), width=16.5 * cm, height=6.8 * cm, kind="proportional"))
+
     story.append(PageBreak())
 
     # =========================================================================
-    # BAB 6: UJI TREN, OUTLIER, INDEPENDENSI, & HOMOGENITAS (A3, A8)
+    # BAB 6: REKAPITULASI PENGUJIAN RESMI MODUL 1
     # =========================================================================
-    story.append(Paragraph("6. UJI TREN, PENCILAN, INDEPENDENSI, & HOMOGENITAS LENGKAP", h1_style))
+    story.append(Paragraph("6. REKAPITULASI PENGUJIAN STATISTIK RESMI (MODUL 1)", h1_style))
     story.append(HRFlowable(width="100%", thickness=1.0, color=colors.HexColor("#1A365D"), spaceAfter=6))
-
-    story.append(Paragraph("<b>Tabel Rekapitulasi Lengkap Seluruh Uji Statistik (A3):</b>", h2_style))
-    story.append(df_ke_platypus_table(df_rekap_uji, col_widths=[3.8*cm, 3.8*cm, 2.6*cm, 2.6*cm, 2.4*cm, 2.2*cm], font_size=7.0))
+    story.append(df_ke_platypus_table(df_rekap_uji, col_widths=[3.6*cm, 3.6*cm, 2.8*cm, 2.8*cm, 2.3*cm, 2.3*cm], font_size=7.0))
     story.append(PageBreak())
 
     # =========================================================================
-    # BAB 7: KESIMPULAN & LAMPIRAN
+    # BAB 7: KESIMPULAN & REKOMENDASI TINDAK LANJUT
     # =========================================================================
-    story.append(Paragraph("7. KESIMPULAN & REKOMENDASI TINDAK LANJUT (A11)", h1_style))
+    story.append(Paragraph("7. KESIMPULAN & REKOMENDASI TINDAK LANJUT", h1_style))
     story.append(HRFlowable(width="100%", thickness=1.5, color=colors.HexColor("#1A365D"), spaceAfter=6))
 
     for p_txt in kesimpulan_naratif.split("\n\n"):
         story.append(Paragraph(sanitasi_teks(p_txt), body_style))
         story.append(Spacer(1, 0.2 * cm))
 
-    # Lampiran Outlier
-    if not df_outliers.empty:
-        story.append(Spacer(1, 0.3 * cm))
-        tot_out = len(df_outliers)
-        n_show = min(15, tot_out)
-        story.append(Paragraph(f"<b>LAMPIRAN: DAFTAR PENCILAN / OUTLIER HARIAN (Menampilkan {n_show} dari {tot_out} data):</b>", h2_style))
-        story.append(df_ke_platypus_table(df_outliers.head(n_show), col_widths=[2.5*cm, 2.0*cm, 2.4*cm, 4.5*cm, 6.0*cm]))
+    # =========================================================================
+    # LAMPIRAN: UJI TAMBAHAN (DI LUAR MODUL 1)
+    # =========================================================================
+    if config.TAMPILKAN_UJI_TAMBAHAN:
+        story.append(PageBreak())
+        story.append(Paragraph("LAMPIRAN: UJI TAMBAHAN (DI LUAR MODUL 1)", h1_style))
+        story.append(HRFlowable(width="100%", thickness=1.0, color=colors.HexColor("#64748B"), spaceAfter=6))
+        story.append(Paragraph(
+            "Catatan: Seluruh metode pada bagian ini berada di luar Modul 1 - Analisis Curah Hujan dan "
+            "disertakan hanya sebagai informasi tambahan (tidak memengaruhi skor maupun kesimpulan utama).",
+            callout_style,
+        ))
+        story.append(Spacer(1, 0.2 * cm))
 
-    # Lampiran Run Nilai Identik
-    if pola_run_list:
-        story.append(Spacer(1, 0.3 * cm))
-        n_runs = len(pola_run_list)
-        n_show_r = min(15, n_runs)
-        story.append(Paragraph(f"<b>LAMPIRAN: RUN NILAI IDENTIK BERULANG (Menampilkan {n_show_r} dari {n_runs} run):</b>", h2_style))
-        df_runs = pd.DataFrame(pola_run_list).head(n_show_r)
-        story.append(df_ke_platypus_table(df_runs))
+        if "massa_ganda_rasio" in grafik_paths and Path(grafik_paths["massa_ganda_rasio"]).exists():
+            story.append(Paragraph("<b>Kurva Massa Ganda (DMC) & RAPS (Uji Tambahan):</b>", h2_style))
+            story.append(Image(str(grafik_paths["massa_ganda_rasio"]), width=16.5 * cm, height=6.8 * cm, kind="proportional"))
+            story.append(Spacer(1, 0.2 * cm))
+
+        if df_rekap_tambahan is not None and not df_rekap_tambahan.empty:
+            story.append(Paragraph("<b>Tabel Rekap Uji Tambahan (Mann-Kendall, IQR/MAD, Grubbs, Soewarno, Homogenitas 6 Uji, RAPS/DMC):</b>", h2_style))
+            story.append(df_ke_platypus_table(df_rekap_tambahan, col_widths=[3.8*cm, 3.8*cm, 2.6*cm, 2.6*cm, 2.4*cm, 2.2*cm], font_size=7.0))
+
+        if df_sensitivitas is not None and not df_sensitivitas.empty:
+            story.append(Spacer(1, 0.25 * cm))
+            story.append(Paragraph("<b>Analisis Sensitivitas Eksklusi Tahun Dicurigai (A2 - Uji Tambahan):</b>", h2_style))
+            story.append(df_ke_platypus_table(df_sensitivitas, col_widths=[4.5*cm, 3.8*cm, 4.2*cm, 4.9*cm]))
+
+        if not df_outliers.empty:
+            story.append(Spacer(1, 0.25 * cm))
+            tot_out = len(df_outliers)
+            n_show = min(15, tot_out)
+            story.append(Paragraph(f"<b>Daftar Pencilan Harian IQR/MAD (Menampilkan {n_show} dari {tot_out} data):</b>", h2_style))
+            story.append(df_ke_platypus_table(df_outliers.head(n_show), col_widths=[2.5*cm, 2.0*cm, 2.4*cm, 4.5*cm, 6.0*cm]))
+
+        if pola_run_list:
+            story.append(Spacer(1, 0.25 * cm))
+            n_runs = len(pola_run_list)
+            n_show_r = min(15, n_runs)
+            story.append(Paragraph(f"<b>Run Nilai Identik Berulang (Menampilkan {n_show_r} dari {n_runs} run):</b>", h2_style))
+            df_runs = pd.DataFrame(pola_run_list).head(n_show_r)
+            story.append(df_ke_platypus_table(df_runs))
 
     # =========================================================================
     # BAB 8: LOKASI & JARAK ANTAR POS (KOORDINAT & PETA OFFLINE)
@@ -505,28 +646,45 @@ def susun_laporan_pdf_lengkap(
             story.append(df_ke_platypus_table(df_coord, col_widths=[3.4*cm, 5.2*cm, 2.6*cm, 2.6*cm, 3.6*cm]))
             story.append(Spacer(1, 0.25 * cm))
 
-        jarak_utama = geo_info.get("jarak_ke_utama", {})
-        if jarak_utama:
-            metode_j = geo_info.get("metode", "Haversine (R = 6371.0088 km)")
-            story.append(Paragraph(sanitasi_teks(f"<b>Jarak Pos Utama ({pos_utama}) ke Pos Pembanding</b> (Metode: {metode_j}):"), h2_style))
-            df_ju = pd.DataFrame([
-                {"Pos Pembanding": k, "Jarak ke Pos Utama (km)": f"{v:.2f}"}
-                for k, v in sorted(jarak_utama.items(), key=lambda x: x[1])
+        df_mat = geo_info.get("df_matriks")
+        pairs_all = geo_info.get("pairs", [])
+        metode_j = geo_info.get("metode", "Haversine (R = 6371.0088 km)")
+
+        if df_mat is not None and not df_mat.empty:
+            story.append(Paragraph(sanitasi_teks(f"<b>Matriks Jarak Antar Semua Pos ({len(df_mat)} x {len(df_mat)}, km)</b> — Metode: {metode_j}:"), h2_style))
+            df_mat_disp = df_mat.copy()
+            for col_m in df_mat_disp.columns:
+                df_mat_disp[col_m] = df_mat_disp[col_m].map(lambda v: f"{float(v):.2f}")
+            df_mat_disp = df_mat_disp.reset_index().rename(columns={"index": "Pos Hujan"})
+            story.append(df_ke_platypus_table(df_mat_disp, font_size=7.0))
+            story.append(Spacer(1, 0.25 * cm))
+
+        if pairs_all:
+            story.append(Paragraph(sanitasi_teks(f"<b>Daftar Jarak Semua Pasangan Pos ({len(pairs_all)} Pasangan, Terurut Terdekat s/d Terjauh):</b>"), h2_style))
+            df_pairs = pd.DataFrame([
+                {
+                    "No": i + 1,
+                    "Pos 1": p["pos_1"],
+                    "Pos 2": p["pos_2"],
+                    "Jarak (km)": f"{float(p['jarak_km']):.2f}",
+                }
+                for i, p in enumerate(pairs_all)
             ])
-            story.append(df_ke_platypus_table(df_ju, col_widths=[8.5*cm, 8.9*cm]))
+            story.append(df_ke_platypus_table(df_pairs, col_widths=[1.8*cm, 5.8*cm, 5.8*cm, 4.0*cm], font_size=7.5))
             terdekat = geo_info.get("terdekat")
             terjauh = geo_info.get("terjauh")
             if terdekat and terjauh:
                 story.append(Spacer(1, 0.15 * cm))
                 story.append(Paragraph(sanitasi_teks(
-                    f"Pos pembanding terdekat: {terdekat[0]} ({terdekat[1]:.2f} km). "
-                    f"Pos pembanding terjauh: {terjauh[0]} ({terjauh[1]:.2f} km)."
+                    f"Terhadap Pos Utama ({pos_utama}): terdekat = {terdekat[0]} ({terdekat[1]:.2f} km), "
+                    f"terjauh = {terjauh[0]} ({terjauh[1]:.2f} km). "
+                    f"Pasangan terdekat keseluruhan: {pairs_all[0]['pos_1']} - {pairs_all[0]['pos_2']} ({pairs_all[0]['jarak_km']:.2f} km)."
                 ), body_style))
 
         for g_key, g_cap in (
-            ("peta_posisi_pos", "Gambar: Peta Sebaran & Jarak Pos Hujan"),
-            ("matriks_jarak", "Gambar: Matriks Jarak Antar Pos Hujan (km)"),
-            ("jarak_vs_korelasi", "Gambar: Hubungan Jarak vs Korelasi Spearman (Indikatif)"),
+            ("peta_posisi_pos", "Gambar: Diagram Jaringan & Peta Jarak Antar Semua Pos"),
+            ("matriks_jarak", "Gambar: Matriks Jarak Antar Semua Pos Hujan (km)"),
+            ("jarak_vs_korelasi", "Gambar: Hubungan Jarak vs Korelasi Spearman Semua Pasangan (Indikatif)"),
         ):
             g_path = geo_info.get("peta_paths", {}).get(g_key) or grafik_paths.get(g_key)
             if g_path and Path(g_path).exists():
@@ -552,6 +710,9 @@ def simpan_hasil_ke_excel(
     geo_info: Optional[Dict[str, Any]] = None,
     df_hhmb: Optional[pd.DataFrame] = None,
     df_duplikat_bulanan_antar_pos: Optional[pd.DataFrame] = None,
+    modul1_res: Optional[Dict[str, Any]] = None,
+    heatmap_meta: Optional[Dict[str, Any]] = None,
+    df_rekap_tambahan: Optional[pd.DataFrame] = None,
 ):
     """
     B5: Menyimpan hasil ke Excel dengan sheet 'HHMT' berwarna sesuai PatternFill kode hex
@@ -592,6 +753,112 @@ def simpan_hasil_ke_excel(
         if not df_rekap_uji.empty:
             df_rekap_uji.to_excel(writer, sheet_name="Rekap_Uji_Statistik", index=False)
 
+        if config.TAMPILKAN_UJI_TAMBAHAN and df_rekap_tambahan is not None and not df_rekap_tambahan.empty:
+            df_rekap_tambahan.to_excel(writer, sheet_name="Uji_Tambahan_Non_Modul1", index=False)
+
+        if modul1_res:
+            r_cursor = 0
+            # 1. Tahun Dibuang
+            df_dib = modul1_res.get("df_tahun_dibuang")
+            pd.DataFrame([{"Bagian": "1. Penyaringan Seri HHMT (Tahun Dibuang)"}]).to_excel(
+                writer, sheet_name="Uji Modul 1", index=False, header=False, startrow=r_cursor
+            )
+            r_cursor += 1
+            if df_dib is not None and not df_dib.empty:
+                df_dib.to_excel(writer, sheet_name="Uji Modul 1", index=False, startrow=r_cursor)
+                r_cursor += len(df_dib) + 2
+            else:
+                pd.DataFrame([{"Status": "Tidak ada tahun yang dibuang."}]).to_excel(
+                    writer, sheet_name="Uji Modul 1", index=False, header=False, startrow=r_cursor
+                )
+                r_cursor += 2
+
+            # 2. Outlier WRC 1981
+            out_m = modul1_res.get("outlier", {})
+            pd.DataFrame([{"Bagian": "2. Uji Outlier WRC (1981)"}]).to_excel(
+                writer, sheet_name="Uji Modul 1", index=False, header=False, startrow=r_cursor
+            )
+            r_cursor += 1
+            df_out_sum = pd.DataFrame([{
+                "n": out_m.get("n"), "ybar": out_m.get("ybar"), "Sy": out_m.get("Sy"),
+                "Cs": out_m.get("Cs"), "Kn": out_m.get("Kn"),
+                "Batas Bawah (mm)": out_m.get("batas_bawah_mm"),
+                "Batas Atas (mm)": out_m.get("batas_atas_mm"),
+                "Jenis Pemeriksaan": out_m.get("jenis_pemeriksaan"),
+                "Kesimpulan": out_m.get("kesimpulan"),
+            }])
+            df_out_sum.to_excel(writer, sheet_name="Uji Modul 1", index=False, startrow=r_cursor)
+            r_cursor += len(df_out_sum) + 2
+            if out_m.get("daftar_outlier"):
+                df_out_lst = pd.DataFrame(out_m["daftar_outlier"])
+                df_out_lst.to_excel(writer, sheet_name="Uji Modul 1", index=False, startrow=r_cursor)
+                r_cursor += len(df_out_lst) + 2
+
+            # 3. Trend Spearman Modul 1
+            tr_m = modul1_res.get("trend", {})
+            pd.DataFrame([{"Bagian": "3. Uji Trend Spearman (Modul 1)"}]).to_excel(
+                writer, sheet_name="Uji Modul 1", index=False, header=False, startrow=r_cursor
+            )
+            r_cursor += 1
+            df_tr_sum = pd.DataFrame([{
+                "n": tr_m.get("n"), "Rsp": tr_m.get("Rsp"), "tt": tr_m.get("tt_str") or tr_m.get("tt"),
+                "v": tr_m.get("v"), "t_kritis_bawah": tr_m.get("t_kritis_bawah"),
+                "t_kritis_atas": tr_m.get("t_kritis_atas"), "Kesimpulan": tr_m.get("kesimpulan"),
+            }])
+            df_tr_sum.to_excel(writer, sheet_name="Uji Modul 1", index=False, startrow=r_cursor)
+            r_cursor += len(df_tr_sum) + 2
+
+            # 4. Stabilitas F & t Modul 1
+            st_m = modul1_res.get("stabilitas", {})
+            pd.DataFrame([{"Bagian": "4. Uji Stabilitas Varians (F) & Mean (t Pooled)"}]).to_excel(
+                writer, sheet_name="Uji Modul 1", index=False, header=False, startrow=r_cursor
+            )
+            r_cursor += 1
+            df_st_sum = pd.DataFrame([{
+                "n1": st_m.get("n1"), "n2": st_m.get("n2"),
+                "mean1": st_m.get("mean1"), "mean2": st_m.get("mean2"),
+                "var1": st_m.get("var1"), "var2": st_m.get("var2"),
+                "Ft": st_m.get("Ft_str") or st_m.get("Ft"),
+                "F_kritis_bawah": st_m.get("F_kritis_bawah"), "F_kritis_atas": st_m.get("F_kritis_atas"),
+                "Kesimpulan_F": st_m.get("kesimpulan_f"),
+                "v_t": st_m.get("v_t"), "tt": st_m.get("tt"),
+                "t_kritis_bawah": st_m.get("t_kritis_bawah"), "t_kritis_atas": st_m.get("t_kritis_atas"),
+                "Kesimpulan_t": st_m.get("kesimpulan_t"),
+            }])
+            df_st_sum.to_excel(writer, sheet_name="Uji Modul 1", index=False, startrow=r_cursor)
+            r_cursor += len(df_st_sum) + 2
+
+            # 5. Independensi Box-Jenkins Modul 1
+            ind_m = modul1_res.get("independensi", {})
+            pd.DataFrame([{"Bagian": "5. Uji Independensi Serial (Box-Jenkins r1)"}]).to_excel(
+                writer, sheet_name="Uji Modul 1", index=False, header=False, startrow=r_cursor
+            )
+            r_cursor += 1
+            df_ind_sum = pd.DataFrame([{
+                "n": ind_m.get("n"), "Celah_Tahun": ind_m.get("n_celah"),
+                "r1": ind_m.get("r1"), "L": ind_m.get("L"), "U": ind_m.get("U"),
+                "Kesimpulan": ind_m.get("kesimpulan"),
+            }])
+            df_ind_sum.to_excel(writer, sheet_name="Uji Modul 1", index=False, startrow=r_cursor)
+
+        if heatmap_meta:
+            va = heatmap_meta.get("versi_a", {})
+            vb = heatmap_meta.get("versi_b", {})
+            hm_cursor = 0
+            for judul_hm, mat_df in (
+                ("Versi A (Data Mentah) - Kelengkapan (%)", va.get("matriks_kelengkapan")),
+                ("Versi A (Data Mentah) - Total Hujan Bulanan (mm)", va.get("matriks_total")),
+                ("Versi B (Pipeline) - Kelengkapan (%)", vb.get("matriks_kelengkapan")),
+                ("Versi B (Pipeline) - Total Hujan Bulanan (mm)", vb.get("matriks_total")),
+            ):
+                if mat_df is not None and not mat_df.empty:
+                    pd.DataFrame([[judul_hm]]).to_excel(
+                        writer, sheet_name="Heatmap Data", index=False, header=False, startrow=hm_cursor
+                    )
+                    hm_cursor += 1
+                    mat_df.to_excel(writer, sheet_name="Heatmap Data", startrow=hm_cursor)
+                    hm_cursor += len(mat_df) + 3
+
         if geo_info:
             coords_list = geo_info.get("coords_list", [])
             df_c = pd.DataFrame([
@@ -609,6 +876,27 @@ def simpan_hasil_ke_excel(
             df_mat = geo_info.get("df_matriks")
             if df_mat is not None and not df_mat.empty:
                 df_mat.to_excel(writer, sheet_name="Koordinat & Jarak", startrow=len(df_c) + 3)
+
+            # Sheet baru: Matriks_Jarak_Antar_Pos (matriks n x n + daftar semua pasangan C(n,2))
+            m_cursor = 0
+            if df_mat is not None and not df_mat.empty:
+                pd.DataFrame([[f"Matriks Jarak Antar Semua Pos ({len(df_mat)} x {len(df_mat)}, km) - {geo_info.get('metode', 'Haversine')}"]]).to_excel(
+                    writer, sheet_name="Matriks_Jarak_Antar_Pos", index=False, header=False, startrow=m_cursor
+                )
+                m_cursor += 1
+                df_mat.round(2).to_excel(writer, sheet_name="Matriks_Jarak_Antar_Pos", startrow=m_cursor)
+                m_cursor += len(df_mat) + 3
+            pairs_all = geo_info.get("pairs", [])
+            if pairs_all:
+                pd.DataFrame([["Daftar Jarak Semua Pasangan Pos (Terurut Terdekat s/d Terjauh)"]]).to_excel(
+                    writer, sheet_name="Matriks_Jarak_Antar_Pos", index=False, header=False, startrow=m_cursor
+                )
+                m_cursor += 1
+                df_pairs_xl = pd.DataFrame([
+                    {"No": i + 1, "Pos 1": p["pos_1"], "Pos 2": p["pos_2"], "Jarak (km)": round(float(p["jarak_km"]), 2)}
+                    for i, p in enumerate(pairs_all)
+                ])
+                df_pairs_xl.to_excel(writer, sheet_name="Matriks_Jarak_Antar_Pos", index=False, startrow=m_cursor)
 
     # Beri warna dan format pada sheet HHMT
     wb = openpyxl.load_workbook(excel_path)
