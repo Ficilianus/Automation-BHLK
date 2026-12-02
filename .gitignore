@@ -1,4 +1,4 @@
-# Data input, template, dan hasil output (tidak di-commit ke Git)
+# Data input, template, referensi, dan hasil output (tidak di-commit ke Git)
 dataset/
 dataset_hujan/
 templete/
@@ -6,7 +6,19 @@ template/
 output/
 data SOS/
 hasil/
+referensi/
 app/riwayat_jobs.json
+code/_sheet_scan_cache.json
+*_koordinat.json
+log_proses.txt
+
+# Jaring pengaman ekstensi data mentah & berkas laporan agar tidak ikut ter-commit
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+*.pdf
+*.pptx
 
 # File sensitif, kredensial, dan environment variables
 .env

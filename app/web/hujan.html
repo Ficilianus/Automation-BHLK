@@ -300,17 +300,19 @@
                     <span class="material-symbols-outlined text-[20px] text-secondary">map</span>
                     <span>Peta Sebaran Pos Hujan Indonesia (Offline)</span>
                   </h3>
-                  <div class="text-xs text-on-surface-variant">Klik titik untuk pilih/lepas Pos Pembanding, atau tahan Shift+Klik untuk jadikan Pos Utama.</div>
+                  <div class="text-xs text-on-surface-variant">Scroll mouse untuk zoom in/out, geser (drag) untuk pan, klik titik untuk pilih Pos Pembanding (Shift+Klik = Pos Utama).</div>
                 </div>
                 <div class="flex items-center gap-1.5">
+                  <button id="btn-map-zoom-in" type="button" title="Perbesar" class="px-2 py-1 rounded-lg bg-surface-container-low hover:bg-surface-container text-xs font-bold text-primary">+</button>
+                  <button id="btn-map-zoom-out" type="button" title="Perkecil" class="px-2 py-1 rounded-lg bg-surface-container-low hover:bg-surface-container text-xs font-bold text-primary">-</button>
                   <button id="btn-map-zoom-fit" type="button" class="px-2.5 py-1 rounded-lg bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-primary">Zoom ke Pos</button>
                   <button id="btn-map-reset" type="button" class="px-2.5 py-1 rounded-lg bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-secondary">Reset Indonesia</button>
                 </div>
               </div>
 
-              <div class="relative w-full rounded-xl overflow-hidden border border-outline-variant/40 bg-[#EAF2FB]">
-                <svg id="indonesia-map-svg" viewBox="0 0 940 380" class="w-full h-64 md:h-72 block select-none"></svg>
-                <div id="map-tooltip" class="hidden absolute pointer-events-none bg-primary text-white text-xs px-2.5 py-1.5 rounded-lg shadow-md z-10 leading-snug"></div>
+              <div class="relative w-full rounded-xl overflow-hidden border border-outline-variant/40 bg-[#0B3B59]">
+                <svg id="indonesia-map-svg" viewBox="0 0 940 380" class="w-full h-64 md:h-80 block select-none cursor-grab"></svg>
+                <div id="map-tooltip" class="hidden absolute pointer-events-none bg-slate-900/90 text-white text-xs px-2.5 py-1.5 rounded-lg shadow-lg border border-white/20 z-10 leading-snug"></div>
               </div>
 
               <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -695,48 +697,102 @@
         }
         document.getElementById("map-coord-summary").textContent = `${points.length} titik berkoordinat | DAS: ${currentDas === "__all__" ? "Semua DAS" : currentDas}`;
 
-        // Tentukan bounding box (Indonesia penuh atau zoom ke sebaran titik)
+        // Hitung atau gunakan mapViewBox persisten agar zoom/pan halus
         const W = 940, H = 380;
-        let minLon = 94.5, maxLon = 141.5, minLat = -11.5, maxLat = 6.5;
-        if (mapZoomMode === "fit" && points.length > 0) {
-          const lons = points.map((p) => p.lon);
-          const lats = points.map((p) => p.lat);
-          const rawMinLon = Math.min(...lons), rawMaxLon = Math.max(...lons);
-          const rawMinLat = Math.min(...lats), rawMaxLat = Math.max(...lats);
-          const padLon = Math.max((rawMaxLon - rawMinLon) * 0.45, 0.8);
-          const padLat = Math.max((rawMaxLat - rawMinLat) * 0.45, 0.45);
-          minLon = rawMinLon - padLon;
-          maxLon = rawMaxLon + padLon;
-          minLat = rawMinLat - padLat;
-          maxLat = rawMaxLat + padLat;
-          // Jaga rasio aspek equirectangular agar pulau tidak gepeng
-          const targetRatio = W / H;
-          const curSpanLon = maxLon - minLon;
-          const curSpanLat = maxLat - minLat;
-          if (curSpanLon / curSpanLat < targetRatio) {
-            const extra = (curSpanLat * targetRatio - curSpanLon) / 2;
-            minLon -= extra; maxLon += extra;
-          } else {
-            const extra = (curSpanLon / targetRatio - curSpanLat) / 2;
-            minLat -= extra; maxLat += extra;
+        if (!window._mapViewBox || mapZoomMode !== "custom") {
+          let minLon = 94.5, maxLon = 141.5, minLat = -11.5, maxLat = 6.5;
+          if (mapZoomMode === "fit" && points.length > 0) {
+            const lons = points.map((p) => p.lon);
+            const lats = points.map((p) => p.lat);
+            const rawMinLon = Math.min(...lons), rawMaxLon = Math.max(...lons);
+            const rawMinLat = Math.min(...lats), rawMaxLat = Math.max(...lats);
+            const padLon = Math.max((rawMaxLon - rawMinLon) * 0.45, 0.8);
+            const padLat = Math.max((rawMaxLat - rawMinLat) * 0.45, 0.45);
+            minLon = rawMinLon - padLon;
+            maxLon = rawMaxLon + padLon;
+            minLat = rawMinLat - padLat;
+            maxLat = rawMaxLat + padLat;
+            const targetRatio = W / H;
+            const curSpanLon = maxLon - minLon;
+            const curSpanLat = maxLat - minLat;
+            if (curSpanLon / curSpanLat < targetRatio) {
+              const extra = (curSpanLat * targetRatio - curSpanLon) / 2;
+              minLon -= extra; maxLon += extra;
+            } else {
+              const extra = (curSpanLon / targetRatio - curSpanLat) / 2;
+              minLat -= extra; maxLat += extra;
+            }
           }
+          window._mapViewBox = { minLon, maxLon, minLat, maxLat };
         }
+        const { minLon, maxLon, minLat, maxLat } = window._mapViewBox;
 
         const projX = (lon) => ((lon - minLon) / (maxLon - minLon)) * W;
         const projY = (lat) => ((maxLat - lat) / (maxLat - minLat)) * H;
 
-        let html = `<rect x="0" y="0" width="${W}" height="${H}" fill="#E6F0FA"/>`;
+        let html = `
+          <defs>
+            <linearGradient id="ocean-grad" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#072D44"/>
+              <stop offset="50%" stop-color="#0E4769"/>
+              <stop offset="100%" stop-color="#093652"/>
+            </linearGradient>
+            <linearGradient id="land-grad" x1="0" y1="0" x2="0.4" y2="1">
+              <stop offset="0%" stop-color="#5B783B"/>
+              <stop offset="45%" stop-color="#3E6329"/>
+              <stop offset="80%" stop-color="#6A6A3A"/>
+              <stop offset="100%" stop-color="#4A5F2C"/>
+            </linearGradient>
+            <filter id="coast-glow" x="-15%" y="-15%" width="130%" height="130%">
+              <feGaussianBlur stdDeviation="4.5" result="blur"/>
+            </filter>
+            <filter id="terrain-relief" x="0%" y="0%" width="100%" height="100%">
+              <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="4" seed="7" result="noise"/>
+              <feDiffuseLighting in="noise" lighting-color="#FFFDE7" surfaceScale="2.6" result="light">
+                <feDistantLight azimuth="315" elevation="52"/>
+              </feDiffuseLighting>
+              <feBlend in="SourceGraphic" in2="light" mode="multiply"/>
+            </filter>
+          </defs>
+          <rect x="0" y="0" width="${W}" height="${H}" fill="url(#ocean-grad)"/>
+        `;
+
+        // Grid koordinat tipis (graticule)
+        const lonSpan = maxLon - minLon;
+        const step = lonSpan > 20 ? 5 : (lonSpan > 6 ? 2 : (lonSpan > 2 ? 0.5 : 0.2));
+        for (let gx = Math.ceil(minLon / step) * step; gx <= maxLon; gx += step) {
+          const x = projX(gx);
+          html += `<line x1="${x.toFixed(1)}" y1="0" x2="${x.toFixed(1)}" y2="${H}" stroke="rgba(255,255,255,0.09)" stroke-width="0.8" stroke-dasharray="3 3"/>`;
+          html += `<text x="${(x + 3).toFixed(1)}" y="${H - 6}" font-size="8.5" fill="rgba(255,255,255,0.55)">${gx.toFixed(1)}°</text>`;
+        }
+        for (let gy = Math.ceil(minLat / step) * step; gy <= maxLat; gy += step) {
+          const y = projY(gy);
+          html += `<line x1="0" y1="${y.toFixed(1)}" x2="${W}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,0.09)" stroke-width="0.8" stroke-dasharray="3 3"/>`;
+          html += `<text x="6" y="${(y - 3).toFixed(1)}" font-size="8.5" fill="rgba(255,255,255,0.55)">${gy.toFixed(1)}°</text>`;
+        }
+
         if (geo && Array.isArray(geo.features)) {
+          const paths = [];
           geo.features.forEach((feat) => {
             const geom = feat.geometry || {};
             const polys = geom.type === "Polygon" ? [geom.coordinates] : (geom.type === "MultiPolygon" ? geom.coordinates : []);
             polys.forEach((poly) => {
               poly.forEach((ring) => {
                 const d = ring.map((pt, idx) => `${idx === 0 ? "M" : "L"}${projX(pt[0]).toFixed(1)},${projY(pt[1]).toFixed(1)}`).join(" ") + " Z";
-                html += `<path d="${d}" fill="#D9E8D5" stroke="#8FA89B" stroke-width="0.9"/>`;
+                paths.push(d);
               });
             });
           });
+          // Layer 1: Perairan dangkal pirus di pesisir
+          paths.forEach((d) => {
+            html += `<path d="${d}" fill="none" stroke="#1E8A9E" stroke-width="9" stroke-linejoin="round" opacity="0.55" filter="url(#coast-glow)"/>`;
+          });
+          // Layer 2: Daratan topografi bertekstur
+          html += `<g filter="url(#terrain-relief)">`;
+          paths.forEach((d) => {
+            html += `<path d="${d}" fill="url(#land-grad)" stroke="#A7C48B" stroke-width="0.9" stroke-linejoin="round"/>`;
+          });
+          html += `</g>`;
         }
 
         // Gambar titik-titik pos hujan
@@ -746,14 +802,14 @@
           const dimmed = currentDas === "__all__" && mainDas && pt.das !== mainDas && !isMain && !isPb;
           const cx = projX(pt.lon).toFixed(1);
           const cy = projY(pt.lat).toFixed(1);
-          const r = isMain ? 7 : (isPb ? 5.5 : 4.5);
-          const fill = isMain ? "#FACC15" : (isPb ? "#2563EB" : "#64748B");
-          const stroke = isMain ? "#1E3A8A" : "#FFFFFF";
-          const sw = isMain ? 2.2 : 1.3;
-          const op = dimmed ? "0.35" : "0.95";
+          const r = isMain ? 7.5 : (isPb ? 5.5 : 4.5);
+          const fill = isMain ? "#FACC15" : (isPb ? "#38BDF8" : "#CBD5E1");
+          const stroke = isMain ? "#1E3A8A" : "#0F172A";
+          const sw = isMain ? 2.2 : 1.4;
+          const op = dimmed ? "0.35" : "0.98";
           html += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}" opacity="${op}" class="map-pt cursor-pointer" data-pos="${HidroApp.escapeHtml(pt.pos)}" data-das="${HidroApp.escapeHtml(pt.das || "")}" data-lat="${pt.lat}" data-lon="${pt.lon}"/>`;
-          if (isMain || points.length <= 15) {
-            html += `<text x="${cx}" y="${(Number(cy) - r - 3).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="${isMain ? "bold" : "normal"}" fill="#0F172A" opacity="${op}" class="pointer-events-none">${HidroApp.escapeHtml(pt.pos)}</text>`;
+          if (isMain || points.length <= 18) {
+            html += `<text x="${cx}" y="${(Number(cy) - r - 4).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="${isMain ? "bold" : "600"}" fill="#FFFFFF" stroke="#0F172A" stroke-width="2.4" paint-order="stroke" opacity="${op}" class="pointer-events-none">${HidroApp.escapeHtml(pt.pos)}</text>`;
           }
         });
 
@@ -762,12 +818,16 @@
         svg.querySelectorAll(".map-pt").forEach((el) => {
           el.addEventListener("mouseenter", () => {
             tooltip.innerHTML = `<strong>${HidroApp.escapeHtml(el.dataset.pos)}</strong> (${HidroApp.escapeHtml(el.dataset.das)})<br/>Lat: ${Number(el.dataset.lat).toFixed(4)}, Lon: ${Number(el.dataset.lon).toFixed(4)}`;
-            tooltip.style.left = `${Math.min(el.cx.baseVal.value + 10, svg.clientWidth - 180)}px`;
-            tooltip.style.top = `${Math.max(el.cy.baseVal.value - 38, 6)}px`;
+            const rect = svg.getBoundingClientRect();
+            const px = (el.cx.baseVal.value / W) * rect.width;
+            const py = (el.cy.baseVal.value / H) * rect.height;
+            tooltip.style.left = `${Math.min(px + 12, rect.width - 180)}px`;
+            tooltip.style.top = `${Math.max(py - 42, 6)}px`;
             tooltip.classList.remove("hidden");
           });
           el.addEventListener("mouseleave", () => tooltip.classList.add("hidden"));
           el.addEventListener("click", (ev) => {
+            if (window._mapWasDragged) return;
             const p = el.dataset.pos;
             const selUtama = document.getElementById("hujan-pos-utama");
             if (ev.shiftKey) {
@@ -838,6 +898,68 @@
           HidroApp.showToast(err.message, "error");
         }
       });
+      function zoomMapByFactor(factor, normX = 0.5, normY = 0.5) {
+        if (!window._mapViewBox) return;
+        const vb = window._mapViewBox;
+        const spanLon = vb.maxLon - vb.minLon;
+        const spanLat = vb.maxLat - vb.minLat;
+        const newSpanLon = Math.min(60, Math.max(0.08, spanLon * factor));
+        const newSpanLat = Math.min(30, Math.max(0.04, spanLat * factor));
+        const anchorLon = vb.minLon + normX * spanLon;
+        const anchorLat = vb.maxLat - normY * spanLat;
+        vb.minLon = anchorLon - normX * newSpanLon;
+        vb.maxLon = vb.minLon + newSpanLon;
+        vb.maxLat = anchorLat + normY * newSpanLat;
+        vb.minLat = vb.maxLat - newSpanLat;
+        mapZoomMode = "custom";
+        renderIndonesiaMap();
+      }
+
+      const mapSvgEl = document.getElementById("indonesia-map-svg");
+      mapSvgEl.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        const rect = mapSvgEl.getBoundingClientRect();
+        const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / Math.max(rect.width, 1)));
+        const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / Math.max(rect.height, 1)));
+        const factor = e.deltaY < 0 ? 0.8 : 1.25;
+        zoomMapByFactor(factor, nx, ny);
+      }, { passive: false });
+
+      let mapDragStart = null;
+      mapSvgEl.addEventListener("mousedown", (e) => {
+        window._mapWasDragged = false;
+        if (!window._mapViewBox) return;
+        mapDragStart = { x: e.clientX, y: e.clientY, vb: { ...window._mapViewBox } };
+        mapSvgEl.classList.add("cursor-grabbing");
+      });
+      window.addEventListener("mousemove", (e) => {
+        if (!mapDragStart) return;
+        const dx = e.clientX - mapDragStart.x;
+        const dy = e.clientY - mapDragStart.y;
+        if (Math.hypot(dx, dy) > 4) window._mapWasDragged = true;
+        const rect = mapSvgEl.getBoundingClientRect();
+        const spanLon = mapDragStart.vb.maxLon - mapDragStart.vb.minLon;
+        const spanLat = mapDragStart.vb.maxLat - mapDragStart.vb.minLat;
+        const dLon = -(dx / Math.max(rect.width, 1)) * spanLon;
+        const dLat = (dy / Math.max(rect.height, 1)) * spanLat;
+        window._mapViewBox = {
+          minLon: mapDragStart.vb.minLon + dLon,
+          maxLon: mapDragStart.vb.maxLon + dLon,
+          minLat: mapDragStart.vb.minLat + dLat,
+          maxLat: mapDragStart.vb.maxLat + dLat,
+        };
+        mapZoomMode = "custom";
+        renderIndonesiaMap();
+      });
+      window.addEventListener("mouseup", () => {
+        if (mapDragStart) {
+          mapDragStart = null;
+          mapSvgEl.classList.remove("cursor-grabbing");
+        }
+      });
+
+      document.getElementById("btn-map-zoom-in").addEventListener("click", () => zoomMapByFactor(0.75));
+      document.getElementById("btn-map-zoom-out").addEventListener("click", () => zoomMapByFactor(1.33));
       document.getElementById("btn-map-zoom-fit").addEventListener("click", () => { mapZoomMode = "fit"; renderIndonesiaMap(); });
       document.getElementById("btn-map-reset").addEventListener("click", () => { mapZoomMode = "indonesia"; renderIndonesiaMap(); });
 
