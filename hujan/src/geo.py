@@ -652,15 +652,20 @@ def plot_jarak_vs_korelasi(
     out_dir.mkdir(parents=True, exist_ok=True)
     out_path = out_dir / "jarak_vs_korelasi.png"
 
-    fig, ax = plt.subplots(figsize=(7.2, 4.6), dpi=150)
+    fig, ax = plt.subplots(figsize=(7.4, 4.7), dpi=160)
     main_pts = [p for p in pts if p[3]]
     other_pts = [p for p in pts if not p[3]]
     if other_pts:
-        ax.scatter([p[1] for p in other_pts], [p[2] for p in other_pts], s=70, color="#64748B", alpha=0.75, label="Antar Pos Pembanding", zorder=2)
+        ax.scatter([p[1] for p in other_pts], [p[2] for p in other_pts], s=70, color="#64748B", alpha=0.78, label="Antar Pos Pembanding", zorder=2)
     if main_pts:
         ax.scatter([p[1] for p in main_pts], [p[2] for p in main_pts], s=95, color="#1E3A8A", edgecolors="#FACC15", linewidths=1.5, label=f"Dengan {pos_utama}", zorder=3)
-    for name, x, y, _ in pts:
-        ax.annotate(name, (x, y), textcoords="offset points", xytext=(4, 4), fontsize=7.2, color="#131B2E")
+
+    xs = [p[1] for p in pts]
+    ys = [p[2] for p in pts]
+    x_span = max(max(xs) - min(xs), 1.0)
+    y_span = max(max(ys) - min(ys), 0.05)
+    ax.set_xlim(min(xs) - 0.14 * x_span, max(xs) + 0.22 * x_span)
+    ax.set_ylim(min(ys) - 0.14 * y_span, max(ys) + 0.14 * y_span)
 
     ax.grid(True, linestyle="--", alpha=0.4)
     ax.set_xlabel("Jarak Antar Pos (km)", fontsize=9)
@@ -669,6 +674,92 @@ def plot_jarak_vs_korelasi(
     if other_pts:
         ax.legend(loc="best", fontsize=8)
     fig.tight_layout()
-    fig.savefig(out_path, dpi=150)
+    fig.canvas.draw()
+
+    # Penempatan label 2D anti-tumpuk dengan angka korelasi (rho) di setiap titik
+    bbox_ax = ax.get_window_extent()
+    pt_per_px = 72.0 / fig.dpi
+    ax_l = bbox_ax.x0 * pt_per_px
+    ax_r = bbox_ax.x1 * pt_per_px
+    ax_b = bbox_ax.y0 * pt_per_px
+    ax_t = bbox_ax.y1 * pt_per_px
+
+    def _to_pt(xd: float, yd: float) -> Tuple[float, float]:
+        px, py = ax.transData.transform((xd, yd))
+        return float(px * pt_per_px), float(py * pt_per_px)
+
+    occupied: List[Tuple[float, float, float, float]] = []
+    for _, x_v, y_v, is_m in pts:
+        px, py = _to_pt(x_v, y_v)
+        r_d = 6.5 if is_m else 5.5
+        occupied.append((px - r_d, py - r_d, px + r_d, py + r_d))
+
+    candidates = [
+        (0, 11), (0, -12),
+        (22, 9), (-22, 9), (22, -10), (-22, -10),
+        (36, 0), (-36, 0),
+        (0, 22), (0, -23),
+        (28, 19), (-28, 19), (28, -20), (-28, -20),
+        (46, 11), (-46, 11), (46, -12), (-46, -12),
+        (0, 34), (0, -35),
+        (42, 28), (-42, 28), (42, -29), (-42, -29),
+    ]
+
+    def _ov_area(b1: Tuple[float, float, float, float], b2: Tuple[float, float, float, float]) -> float:
+        return max(0.0, min(b1[2], b2[2]) - max(b1[0], b2[0])) * max(0.0, min(b1[3], b2[3]) - max(b1[1], b2[1]))
+
+    # Prioritaskan titik dengan pos utama lebih dulu
+    pts_sorted = sorted(pts, key=lambda p: (0 if p[3] else 1, p[1], -p[2]))
+    for name, x_v, y_v, is_m in pts_sorted:
+        lbl_txt = f"{name} ({y_v:.3f})"
+        px, py = _to_pt(x_v, y_v)
+        w_box = max(36.0, len(lbl_txt) * 3.8 + 6.0)
+        h_box = 10.5
+
+        best_off = candidates[0]
+        best_cost = float("inf")
+        for dx, dy in candidates:
+            cx, cy = px + dx, py + dy
+            cb = (cx - w_box / 2.0, cy - h_box / 2.0, cx + w_box / 2.0, cy + h_box / 2.0)
+            out_pen = 0.0
+            if cb[0] < ax_l + 2:
+                out_pen += (ax_l + 2 - cb[0]) * 50.0
+            if cb[2] > ax_r - 2:
+                out_pen += (cb[2] - (ax_r - 2)) * 50.0
+            if cb[1] < ax_b + 2:
+                out_pen += (ax_b + 2 - cb[1]) * 50.0
+            if cb[3] > ax_t - 2:
+                out_pen += (cb[3] - (ax_t - 2)) * 50.0
+            ov = sum(_ov_area(cb, ob) for ob in occupied)
+            cost = ov * 10.0 + out_pen + (dx * dx + dy * dy) * 0.002
+            if ov == 0.0 and out_pen == 0.0:
+                best_off = (dx, dy)
+                break
+            if cost < best_cost:
+                best_cost = cost
+                best_off = (dx, dy)
+
+        dx_f, dy_f = best_off
+        cx_f, cy_f = px + dx_f, py + dy_f
+        occupied.append((cx_f - w_box / 2.0 - 1.0, cy_f - h_box / 2.0 - 1.0, cx_f + w_box / 2.0 + 1.0, cy_f + h_box / 2.0 + 1.0))
+
+        need_leader = (dx_f * dx_f + dy_f * dy_f) > 16.0 ** 2
+        arrow_kw = dict(arrowstyle="-", color="#1E3A8A" if is_m else "#64748B", lw=0.6, alpha=0.65, shrinkA=1, shrinkB=2) if need_leader else None
+        ax.annotate(
+            lbl_txt,
+            (x_v, y_v),
+            textcoords="offset points",
+            xytext=(dx_f, dy_f),
+            ha="center",
+            va="center",
+            fontsize=6.7,
+            fontweight="bold" if is_m else "normal",
+            color="#0F2942" if is_m else "#334155",
+            zorder=5 if is_m else 4,
+            arrowprops=arrow_kw,
+            bbox=dict(boxstyle="round,pad=0.12", facecolor="white", edgecolor="#CBD5E1", alpha=0.86, linewidth=0.45),
+        )
+
+    fig.savefig(out_path, dpi=160, bbox_inches="tight")
     plt.close(fig)
     return out_path

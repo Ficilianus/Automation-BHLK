@@ -104,7 +104,9 @@ def hitung_massa_ganda_lengkap(
     ada_patahan_signifikan = p_value_patah < 0.05
     tahun_patah = int(tahun[best_k]) if (best_k is not None and ada_patahan_signifikan) else None
     slope1, slope2 = best_slopes
-    faktor_koreksi = round(float(slope1 / slope2), 3) if (slope2 != 0 and ada_patahan_signifikan) else None
+    # Faktor koreksi standar hidrologi DMC: M_sesudah / M_sebelum (mengoreksi periode lama ke rezim terkini)
+    faktor_koreksi = round(float(slope2 / slope1), 3) if (slope1 != 0 and ada_patahan_signifikan) else None
+    faktor_koreksi_ke_awal = round(float(slope1 / slope2), 3) if (slope2 != 0 and ada_patahan_signifikan) else None
 
     # Narasi rasio rata-rata
     if selisih_pct < 0:
@@ -127,6 +129,7 @@ def hitung_massa_ganda_lengkap(
         "slope_sebelum": round(slope1, 3) if ada_patahan_signifikan else None,
         "slope_sesudah": round(slope2, 3) if ada_patahan_signifikan else None,
         "faktor_koreksi": faktor_koreksi,
+        "faktor_koreksi_ke_awal": faktor_koreksi_ke_awal,
         "rasio_tahunan_series": sub["rasio_tahunan"],
         "rasio_rata2": round(rasio_rata2, 2),
         "narasi_rasio": narasi_rasio

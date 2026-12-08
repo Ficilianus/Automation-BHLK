@@ -619,26 +619,63 @@
 
         const posUtama = sel.value;
         const others = stations.filter((p) => p !== posUtama);
-        if (selectedPembanding.size === 0) {
-          others.forEach((p) => selectedPembanding.add(p));
+
+        function haversineKm(lat1, lon1, lat2, lon2) {
+          const R = 6371.0088;
+          const toRad = (d) => (d * Math.PI) / 180;
+          const dPhi = toRad(lat2 - lat1);
+          const dLon = toRad(lon2 - lon1);
+          const a = Math.sin(dPhi / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+          return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
+
+        const metaMap = {};
+        (stationsInfo.station_meta || []).forEach((m) => {
+          const ov = manualCoords[m.pos] || {};
+          const lat = ov.lat !== undefined && ov.lat !== null ? ov.lat : m.lat;
+          const lon = ov.lon !== undefined && ov.lon !== null ? ov.lon : m.lon;
+          metaMap[m.pos] = { lat: lat !== null && lat !== undefined ? Number(lat) : null, lon: lon !== null && lon !== undefined ? Number(lon) : null };
+        });
+
+        const mainCoord = metaMap[posUtama] || {};
+        const distMap = {};
+        others.forEach((p) => {
+          const c = metaMap[p] || {};
+          if (mainCoord.lat !== null && mainCoord.lon !== null && c.lat !== null && c.lon !== null && !Number.isNaN(mainCoord.lat) && !Number.isNaN(c.lat)) {
+            distMap[p] = haversineKm(mainCoord.lat, mainCoord.lon, c.lat, c.lon);
+          } else {
+            distMap[p] = Infinity;
+          }
+        });
+
+        const sortedOthers = [...others].sort((a, b) => distMap[a] - distMap[b]);
+
+        if (selectedPembanding.size === 0 && !window._userClearedPembanding) {
+          sortedOthers.slice(0, 2).forEach((p) => selectedPembanding.add(p));
         } else {
           selectedPembanding.delete(posUtama);
         }
 
-        pbBox.innerHTML = others.map((p) => {
+        pbBox.innerHTML = sortedOthers.map((p) => {
           const checked = selectedPembanding.has(p);
+          const dTxt = Number.isFinite(distMap[p]) ? ` (${distMap[p].toFixed(1)} km)` : "";
           return `
             <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs cursor-pointer ${checked ? "bg-secondary text-on-secondary font-semibold" : "bg-surface-container-lowest text-on-surface"}">
               <input type="checkbox" class="pb-cb hidden" value="${HidroApp.escapeHtml(p)}" ${checked ? "checked" : ""} />
-              <span>${HidroApp.escapeHtml(p)}</span>
+              <span>${HidroApp.escapeHtml(p)}${dTxt}</span>
             </label>
           `;
         }).join("");
 
         pbBox.querySelectorAll(".pb-cb").forEach((cb) => {
           cb.addEventListener("change", () => {
-            if (cb.checked) selectedPembanding.add(cb.value);
-            else selectedPembanding.delete(cb.value);
+            if (cb.checked) {
+              selectedPembanding.add(cb.value);
+              window._userClearedPembanding = false;
+            } else {
+              selectedPembanding.delete(cb.value);
+              if (selectedPembanding.size === 0) window._userClearedPembanding = true;
+            }
             renderStations();
           });
         });
@@ -872,6 +909,7 @@
           sourcesData = srcRes.sources || [];
           stationsInfo = stRes;
           selectedPembanding.clear();
+          window._userClearedPembanding = false;
           renderFileList();
           renderStations();
         } catch (err) {
@@ -885,6 +923,7 @@
           document.getElementById("hujan-wilayah").value = `DAS ${currentDas}`;
         }
         selectedPembanding.clear();
+        window._userClearedPembanding = false;
         try {
           const [srcRes, stRes] = await Promise.all([
             HidroApp.apiRequest(`/api/hujan/sources?das=${encodeURIComponent(currentDas)}`),
@@ -969,6 +1008,7 @@
       document.getElementById("hujan-nama-proses").addEventListener("input", checkProcessConflict);
       document.getElementById("hujan-pos-utama").addEventListener("change", () => {
         selectedPembanding.clear();
+        window._userClearedPembanding = false;
         renderStations();
       });
 

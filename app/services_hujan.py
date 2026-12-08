@@ -54,7 +54,9 @@ from src.plots import (  # noqa: E402
     hitung_matriks_heatmap_pipeline,
     plot_boxplot_bulanan,
     plot_deret_bulanan,
+    plot_garis_pipeline_bulanan,
     plot_heatmap_dua_panel,
+    plot_heatmap_hujan_bulanan_tunggal,
     plot_heatmap_selisih,
     plot_hhmt_timeseries,
     plot_klimatologi_bulanan,
@@ -673,6 +675,33 @@ def _run_analisis_10_tahap_impl(
     if selisih_res.get("ada_selisih") and selisih_res.get("path"):
         grafik_paths["heatmap_selisih"] = selisih_res["path"]
 
+    grafik_paths["heatmap_hujan_murni"] = plot_heatmap_hujan_bulanan_tunggal(
+        mat_total=pipe_info_b["matriks_total"],
+        pos_nama=pos_utama,
+        output_path=grafik_dir / "grafik_heatmap_hujan_murni.png",
+        vmax_total=vmax_gabungan,
+        bulan_dicurigai=None,
+        judul_mode="Data Murni Tanpa Penanda Anomali",
+    )
+    grafik_paths["heatmap_hujan_anomali"] = plot_heatmap_hujan_bulanan_tunggal(
+        mat_total=pipe_info_b["matriks_total"],
+        pos_nama=pos_utama,
+        output_path=grafik_dir / "grafik_heatmap_hujan_anomali.png",
+        vmax_total=vmax_gabungan,
+        bulan_dicurigai=bulan_dicurigai,
+        judul_mode=f"Deteksi Anomali / Nol Palsu ({len(bulan_dicurigai)} bulan ditandai)",
+    )
+
+    grafik_paths["garis_pipeline"] = plot_garis_pipeline_bulanan(
+        mat_kel_a=raw_info_a["matriks_kelengkapan"],
+        mat_tot_a=raw_info_a["matriks_total"],
+        mat_kel_b=pipe_info_b["matriks_kelengkapan"],
+        mat_tot_b=pipe_info_b["matriks_total"],
+        pos_nama=pos_utama,
+        output_path=grafik_dir / "grafik_garis_pipeline_pos_utama.png",
+        bulan_dicurigai=bulan_dicurigai,
+    )
+
     heatmap_meta: Dict[str, Any] = {
         "pos_utama": pos_utama,
         "vmax_gabungan": round(vmax_gabungan, 1),
@@ -681,6 +710,7 @@ def _run_analisis_10_tahap_impl(
         "ket_a": ket_a,
         "ket_b": ket_b,
         "selisih": selisih_res,
+        "bulan_dicurigai": bulan_dicurigai,
         "pembanding": [],
     }
 
@@ -879,6 +909,7 @@ def _run_analisis_10_tahap_impl(
             modul1_res=modul1_res,
             heatmap_meta=heatmap_meta,
             df_rekap_tambahan=df_rekap_tambahan,
+            df_hhmt_rincian=df_hhmt_rincian,
         )
         if ppt_info.get("skipped_slides"):
             _log("Menyusun PPT", 97, f"[INFO PPT] Slide dilewati: {', '.join(ppt_info['skipped_slides'])}")

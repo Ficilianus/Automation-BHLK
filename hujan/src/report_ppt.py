@@ -89,7 +89,7 @@ def _add_header_and_footer(
 
     ft = slide.shapes.add_textbox(Inches(0.5), Inches(7.08), Inches(10.5), Inches(0.32))
     p_ft = ft.text_frame.paragraphs[0]
-    p_ft.text = f"{nama_proses}  |  {tanggal_str}"
+    p_ft.text = f"{nama_proses}"
     p_ft.font.name = FONT_NAME
     p_ft.font.size = Pt(10)
     p_ft.font.color.rgb = COLOR_MUTED
@@ -146,6 +146,8 @@ def _add_table_chunk(
     row_h: float = 0.34,
     font_pt: int = 11,
     row_colors: Optional[List[Optional[str]]] = None,
+    col_widths: Optional[List[float]] = None,
+    max_chars: int = 42,
 ) -> None:
     n_rows = len(df) + 1
     n_cols = len(df.columns)
@@ -153,18 +155,22 @@ def _add_table_chunk(
         n_rows, n_cols, Inches(left), Inches(top), Inches(width), Inches(min(n_rows * row_h, 5.65))
     )
     tbl = tbl_shape.table
-    col_w = Inches(width / max(n_cols, 1))
-    for c in range(n_cols):
-        tbl.columns[c].width = col_w
+    if col_widths and len(col_widths) == n_cols:
+        for c, cw in enumerate(col_widths):
+            tbl.columns[c].width = Inches(cw)
+    else:
+        col_w = Inches(width / max(n_cols, 1))
+        for c in range(n_cols):
+            tbl.columns[c].width = col_w
 
     for c_idx, col_name in enumerate(df.columns):
         cell = tbl.cell(0, c_idx)
         cell.fill.solid()
         cell.fill.fore_color.rgb = COLOR_NAVY
         p = cell.text_frame.paragraphs[0]
-        p.text = str(col_name)[:32]
+        p.text = str(col_name)[:40]
         p.font.name = FONT_NAME
-        p.font.size = Pt(max(11, font_pt))
+        p.font.size = Pt(max(8.5, font_pt))
         p.font.bold = True
         p.font.color.rgb = COLOR_WHITE
 
@@ -180,9 +186,9 @@ def _add_table_chunk(
             cell.fill.solid()
             cell.fill.fore_color.rgb = bg
             p = cell.text_frame.paragraphs[0]
-            p.text = "-" if pd.isna(val) else str(val)[:42]
+            p.text = "-" if pd.isna(val) else str(val)[:max_chars]
             p.font.name = FONT_NAME
-            p.font.size = Pt(max(11, font_pt))
+            p.font.size = Pt(max(8.5, font_pt))
             p.font.color.rgb = COLOR_TEXT
 
 
@@ -216,6 +222,20 @@ def _interpretasi_grafik(
         return f"Pola klimatologi bulanan memperlihatkan kesesuaian musim hujan dan kemarau antara {pos_utama} dengan pos pembandingnya."
     if key == "heatmap":
         return f"Peta panas bulanan membantu mengidentifikasi tahun atau bulan dengan curah hujan nol mencurigakan pada {pos_utama}."
+    if key == "heatmap_mentah":
+        return f"Heatmap Versi A menampilkan persentase hari terisi dan total hujan bulanan {pos_utama} dari data mentah sebelum pembersihan pipeline."
+    if key == "heatmap_pipeline":
+        return f"Heatmap Versi B menampilkan persentase kelengkapan kalender harian dan total hujan bulanan {pos_utama} setelah pembersihan pipeline."
+    if key == "heatmap_selisih":
+        return f"Peta selisih (Versi B - Versi A) menyoroti perubahan kelengkapan dan total hujan bulanan pada {pos_utama} akibat pembersihan pipeline."
+    if key == "heatmap_hujan_murni":
+        return f"Heatmap curah hujan bulanan murni (mm) pada {pos_utama} tanpa penanda anomali untuk melihat pola distribusi musiman secara utuh."
+    if key == "heatmap_hujan_anomali":
+        return f"Heatmap curah hujan bulanan {pos_utama} dengan kotak merah putus-putus pada bulan/tahun yang terdeteksi anomali atau nol palsu."
+    if key == "garis_pipeline":
+        return f"Grafik garis fluktuasi bulanan memperlihatkan dinamika total curah hujan bulanan (mm) pada {pos_utama} hasil pipeline."
+    if key == "jarak_vs_korelasi":
+        return f"Hubungan jarak geografis Haversine (km) terhadap koefisien korelasi Spearman antar pos di sekitar {pos_utama}."
     if key == "boxplot":
         return f"Diagram kotak memperlihatkan sebaran median, kuartil, dan nilai ekstrem curah hujan per bulan pada {pos_utama}."
     if key == "overlay":
@@ -304,6 +324,7 @@ def susun_presentasi_pptx(
     modul1_res: Optional[Dict[str, Any]] = None,
     heatmap_meta: Optional[Dict[str, Any]] = None,
     df_rekap_tambahan: Optional[pd.DataFrame] = None,
+    df_hhmt_rincian: Optional[pd.DataFrame] = None,
 ) -> Dict[str, Any]:
     """Menyusun file PPTX 16:9 siap presentasi dengan urutan 11 langkah audit yang runtut."""
     prs = Presentation()
@@ -373,7 +394,7 @@ def susun_presentasi_pptx(
     _set_notes(sl1, f"Slide pembuka untuk proses {nama_proses} pada pos utama {pos_utama} ({rentang_diminta}).")
 
     skor_total = skor_info.get("skor_total", "-")
-    kategori = skor_info.get("kategori", "-")
+    kategori = skor_info.get("kategori") or skor_info.get("label") or "-"
     homog_status = res_homogenitas.get("klasifikasi") or res_homogenitas.get("ringkasan_status") or "-"
     sl2 = _new_slide(
         "Ringkasan Eksekutif",
@@ -428,37 +449,56 @@ def susun_presentasi_pptx(
         )
         _add_table_chunk(sl_kel, df_kel_pct.head(12), 0.5, 1.3, 12.3, font_pt=11)
 
-    hm_a = grafik_paths.get("heatmap_mentah")
-    hm_b = grafik_paths.get("heatmap_pipeline")
-    hm_sel = grafik_paths.get("heatmap_selisih")
-    if hm_a and Path(hm_a).exists() and hm_b and Path(hm_b).exists():
-        sl_hm_cmp = _new_slide(
-            "1. Kelengkapan & Hujan Bulanan: Data Mentah vs Pipeline",
-            f"Pos Utama: {pos_utama} | Skala warna sama (maks = {(heatmap_meta or {}).get('vmax_gabungan', '-')} mm)",
-            "Perbandingan langsung data mentah (Versi A) dan data setelah pembersihan pipeline (Versi B).",
+    hm_murni = grafik_paths.get("heatmap_hujan_murni")
+    hm_anom = grafik_paths.get("heatmap_hujan_anomali")
+    if hm_murni and Path(hm_murni).exists():
+        _add_chart_slide("heatmap_hujan_murni", f"1. Heatmap Hujan Bulanan ({pos_utama}) — Data Murni")
+
+    if hm_anom and Path(hm_anom).exists():
+        bulan_list = (heatmap_meta or {}).get("bulan_dicurigai") or []
+        sl_hm_an = _new_slide(
+            f"1. Heatmap Hujan Bulanan & Deteksi Anomali ({pos_utama})",
+            f"Kotak merah putus-putus menandai bulan/tahun anomali atau nol palsu ({len(bulan_list)} bulan)",
+            f"Heatmap curah hujan bulanan {pos_utama} beserta daftar bulan dan tahun yang terdeteksi anomali.",
         )
-        _add_image_fit(sl_hm_cmp, Path(hm_a), 0.4, 1.25, 6.1, 4.1)
-        _add_image_fit(sl_hm_cmp, Path(hm_b), 6.8, 1.25, 6.1, 4.1)
-        _add_bullets(sl_hm_cmp, 0.4, 5.45, 6.1, 1.5, [
-            f"Versi A (Mentah): {(heatmap_meta or {}).get('ket_a', 'Sebelum pembersihan sentinel/kalender.')}"
-        ], font_pt=11)
-        _add_bullets(sl_hm_cmp, 6.8, 5.45, 6.1, 1.5, [
-            f"Versi B (Pipeline): {(heatmap_meta or {}).get('ket_b', 'Setelah pembersihan pipeline.')}"
-        ], font_pt=11)
+        _add_image_fit(sl_hm_an, Path(hm_anom), 0.45, 1.25, 7.65, 5.45)
 
-        _add_chart_slide("heatmap_mentah", f"1. Heatmap Versi A: Data Mentah ({pos_utama})")
-        _add_chart_slide("heatmap_pipeline", f"1. Heatmap Versi B: Setelah Pipeline ({pos_utama})")
+        tb_hdr = sl_hm_an.shapes.add_textbox(Inches(8.25), Inches(1.25), Inches(4.65), Inches(0.4))
+        p_hdr = tb_hdr.text_frame.paragraphs[0]
+        p_hdr.text = f"Daftar Bulan & Tahun Terdeteksi ({len(bulan_list)})"
+        p_hdr.font.name = FONT_NAME
+        p_hdr.font.size = Pt(12)
+        p_hdr.font.bold = True
+        p_hdr.font.color.rgb = COLOR_NAVY
 
-        if hm_sel and Path(hm_sel).exists():
-            _add_chart_slide("heatmap_selisih", f"1. Selisih Heatmap (Versi B - Versi A) — {pos_utama}")
+        if bulan_list:
+            bln_nama = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
+            df_bln_tbl = pd.DataFrame([
+                {
+                    "No": idx_b,
+                    "Bulan-Tahun": f"{bln_nama[int(b['Bulan']) - 1]} {b['Tahun']}" if 1 <= int(b.get("Bulan", 0)) <= 12 else str(b.get("Tahun", "-")),
+                    "Hujan (mm)": b.get("Total Pos Utama (mm)", "-"),
+                    "Keterangan": str(b.get("Keterangan", "-"))[:48],
+                }
+                for idx_b, b in enumerate(bulan_list[:12], start=1)
+            ])
+            _add_table_chunk(sl_hm_an, df_bln_tbl, 8.25, 1.72, 4.65, font_pt=8.5)
+            if len(bulan_list) > 12:
+                tb_more = sl_hm_an.shapes.add_textbox(Inches(8.25), Inches(6.45), Inches(4.65), Inches(0.35))
+                p_more = tb_more.text_frame.paragraphs[0]
+                p_more.text = f"*Menampilkan 12 dari {len(bulan_list)} bulan terdeteksi (lihat Excel/PDF untuk daftar lengkap)."
+                p_more.font.name = FONT_NAME
+                p_more.font.size = Pt(8.5)
+                p_more.font.color.rgb = COLOR_MUTED
         else:
-            sel_msg = ((heatmap_meta or {}).get("selisih") or {}).get("pesan", "Tidak ada perubahan akibat pipeline.")
-            sl_nosel = _new_slide(
-                f"1. Selisih Heatmap (Versi B - Versi A) — {pos_utama}",
-                "Pemeriksaan Perubahan Pipeline",
-                sel_msg,
-            )
-            _add_bullets(sl_nosel, 0.8, 1.8, 11.7, 3.0, [sel_msg], font_pt=16)
+            _add_bullets(sl_hm_an, 8.25, 1.80, 4.65, 2.0, [
+                "Tidak ditemukan bulan basah bernilai 0 mm atau pola nol palsu yang mencurigakan pada periode ini."
+            ], font_pt=12)
+    elif grafik_paths.get("heatmap_pipeline") and Path(grafik_paths["heatmap_pipeline"]).exists():
+        _add_chart_slide("heatmap_pipeline", f"1. Heatmap Hujan Bulanan ({pos_utama})")
+
+    if grafik_paths.get("garis_pipeline") and Path(grafik_paths["garis_pipeline"]).exists():
+        _add_chart_slide("garis_pipeline", f"1. Grafik Garis Hujan Bulanan ({pos_utama})")
 
     # =========================================================================
     # BAGIAN 2: AUDIT DATA NEGATIF & POLA SAMA
@@ -493,17 +533,22 @@ def susun_presentasi_pptx(
         "Ambang Ekstrem Harian SNI / Fisik: > 150 mm/hari",
         "Hasil pemeriksaan kejadian hujan ekstrem harian beserta verifikasi silang terhadap pos pembanding dan duplikat tanggal.",
     )
-    _add_bullets(sl_ext, 0.7, 1.4, 11.9, 2.2, [
-        f"Total Kejadian Hujan Ekstrem (> 150 mm): {n_ext} hari.",
+    _add_bullets(sl_ext, 0.7, 1.35, 11.9, 1.9, [
+        f"Total Kejadian Hujan Ekstrem (>= P99 atau > 150 mm): {n_ext} hari.",
         f"Hasil Verifikasi Pos Pembanding: {n_ext - n_unver} kejadian terkonfirmasi/wajar, {n_unver} kejadian perlu verifikasi.",
         f"Duplikat Tanggal pada Deret Waktu: ditemukan {n_dup_tgl} entri tanggal ganda.",
-    ], font_pt=15)
+    ], font_pt=14)
     if df_ekstrem is not None and not df_ekstrem.empty:
-        _add_table_chunk(sl_ext, df_ekstrem.head(5), 0.6, 3.8, 12.1, font_pt=11)
+        ext_show = df_ekstrem.head(5)
+        ext_widths = [1.25, 1.35, 1.25, 1.45, 4.45, 2.55] if len(ext_show.columns) == 6 else None
+        _add_table_chunk(sl_ext, ext_show, 0.5, 3.35, 12.3, row_h=0.44, font_pt=9.5, col_widths=ext_widths, max_chars=220)
 
-    # Tabel HHMT Per Pos Hujan (Kolom: No | Tahun | HHMT (mm)) dengan warna Kuning Pudar (Duplikat) & Merah Pudar (Melebihi batas)
+    # Tabel HHMT Perbandingan Multi-Pos Berdampingan:
+    # Setiap kelompok wajib menyertakan Pos Utama di kolom pertama + maks 4 Pos Pembanding (maks 5 tabel per slide)
     if df_hhmt is not None and not df_hhmt.empty and "Pos Hujan" in df_hhmt.columns:
         pos_order = [pos_utama] + [p for p in pos_pembanding if p != pos_utama]
+        utama_entry = None
+        pb_entries = []
         for p_name in pos_order:
             sub_p = df_hhmt[df_hhmt["Pos Hujan"] == p_name].copy()
             if sub_p.empty:
@@ -511,18 +556,121 @@ def susun_presentasi_pptx(
             sub_p["No"] = range(1, len(sub_p) + 1)
             colors_p = sub_p["_warna_hex"].tolist() if "_warna_hex" in sub_p.columns else [None] * len(sub_p)
             cols_show = [c for c in ("No", "Tahun", "HHMT (mm)") if c in sub_p.columns]
-            df_show_p = sub_p[cols_show].reset_index(drop=True)
-            for start_r in range(0, len(df_show_p), 12):
-                chunk = df_show_p.iloc[start_r : start_r + 12]
-                chunk_colors = colors_p[start_r : start_r + 12]
-                part_lbl = f" (Bagian {start_r // 12 + 1})" if len(df_show_p) > 12 else ""
-                peran_lbl = "Pos Target" if p_name == pos_utama else "Pos Pembanding"
+            entry = (p_name, sub_p[cols_show].reset_index(drop=True), colors_p)
+            if p_name == pos_utama and utama_entry is None:
+                utama_entry = entry
+            else:
+                pb_entries.append(entry)
+
+        pos_groups = []
+        if pb_entries:
+            for g_i in range(0, len(pb_entries), 4):
+                grp = ([utama_entry] if utama_entry is not None else []) + pb_entries[g_i : g_i + 4]
+                pos_groups.append(grp)
+        elif utama_entry is not None:
+            pos_groups.append([utama_entry])
+
+        for group_idx, pos_group in enumerate(pos_groups):
+            max_rows = max(len(df_p) for _, df_p, _ in pos_group)
+            for start_r in range(0, max_rows, 12):
+                g_lbl = f" (Kelompok {group_idx + 1})" if len(pos_groups) > 1 else ""
+                p_lbl = f" — Bagian {start_r // 12 + 1}" if max_rows > 12 else ""
                 sl_hp = _new_slide(
-                    f"3. Analisis HHMT Tahunan - {p_name}{part_lbl}",
-                    f"{peran_lbl} | Kuning pudar: duplikat | Merah pudar: melebihi batas SNI (>150 mm)",
-                    f"Tabel HHMT tahunan untuk {p_name} (No, Tahun, HHMT mm) dengan penandaan duplikat dan nilai ekstrem.",
+                    f"3. Analisis HHMT Tahunan{g_lbl}{p_lbl}",
+                    "Perbandingan Antar Pos | Merah: O1/O2/O3 (Over/Tak Terkonfirmasi) | Kuning: D1/D2 (Duplikat) | Abu-abu: Tidak Lengkap",
+                    "Tabel perbandingan HHMT tahunan (No, Tahun, HHMT mm) berdampingan dengan Pos Target selalu disertakan di setiap kelompok.",
                 )
-                _add_table_chunk(sl_hp, chunk, 1.2, 1.35, 10.9, font_pt=12, row_colors=chunk_colors)
+                n_cols_group = len(pos_group)
+                gap = 0.20
+                total_w = 12.4
+                tbl_w = min(2.65, (total_w - gap * (n_cols_group - 1)) / max(n_cols_group, 1))
+                start_x = (13.333 - (n_cols_group * tbl_w + (n_cols_group - 1) * gap)) / 2.0
+                for idx_p, (p_name, df_p, col_p) in enumerate(pos_group):
+                    chunk = df_p.iloc[start_r : start_r + 12]
+                    if chunk.empty:
+                        continue
+                    chunk_colors = col_p[start_r : start_r + 12]
+                    cur_x = start_x + idx_p * (tbl_w + gap)
+                    _add_table_chunk(sl_hp, chunk, cur_x, 1.30, tbl_w, font_pt=9.5, row_colors=chunk_colors)
+                    lbl_y = 1.30 + (len(chunk) + 1) * 0.34 + 0.08
+                    lbl_box = sl_hp.shapes.add_textbox(Inches(cur_x), Inches(min(lbl_y, 5.45)), Inches(tbl_w), Inches(0.38))
+                    p_lbl_tf = lbl_box.text_frame
+                    p_lbl_tf.word_wrap = True
+                    p_run = p_lbl_tf.paragraphs[0]
+                    p_run.alignment = PP_ALIGN.CENTER
+                    p_run.text = f"{p_name}\n(Pos Target)" if p_name == pos_utama else p_name
+                    p_run.font.name = FONT_NAME
+                    p_run.font.size = Pt(10)
+                    p_run.font.bold = (p_name == pos_utama)
+                    p_run.font.color.rgb = COLOR_NAVY
+
+                # Kotak keterangan 3 kriteria pewarnaan di bawah tabel
+                ket_box = sl_hp.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, Inches(0.5), Inches(5.90), Inches(12.33), Inches(1.02))
+                ket_box.fill.solid()
+                ket_box.fill.fore_color.rgb = RGBColor(0xF8, 0xFA, 0xFC)
+                ket_box.line.color.rgb = RGBColor(0xCB, 0xD5, 0xE1)
+                tf_k = ket_box.text_frame
+                tf_k.word_wrap = True
+                tf_k.margin_left = Inches(0.14)
+                tf_k.margin_right = Inches(0.14)
+                tf_k.margin_top = Inches(0.06)
+                tf_k.margin_bottom = Inches(0.06)
+                kriteria_lines = [
+                    "Keterangan 3 Kriteria Penandaan Warna HHMT:",
+                    "1. Merah Muda (#F7C6C6) — Tidak Masuk Akal / Over: [O1] HHMT > 150 mm; [O2] Pencilan MAD Z > 3,5; atau [O3] HHMT >= P99 dengan seluruh pos tetangga < 20% HHMT.",
+                    "2. Kuning (#FFF2A8) — Duplikat Berdekatan: [D1] Nilai HHMT identik dalam jarak <= 2 tahun; atau [D2] Pola curah hujan bulanan identik >= 80% bulan.",
+                    "3. Abu-abu (#E7E9ED) — Tidak Dapat Diandalkan: Data hilang > 20% dalam setahun, tahun kosong total, atau HHMT = 0 mm.",
+                ]
+                for i_k, k_txt in enumerate(kriteria_lines):
+                    pk = tf_k.paragraphs[0] if i_k == 0 else tf_k.add_paragraph()
+                    pk.text = k_txt
+                    pk.font.name = FONT_NAME
+                    pk.font.size = Pt(9.5 if i_k == 0 else 8.8)
+                    pk.font.bold = (i_k == 0)
+                    pk.font.color.rgb = COLOR_NAVY if i_k == 0 else COLOR_TEXT
+                    pk.space_after = Pt(1.5)
+
+    # Slide Tambahan: Rincian Penandaan HHMT (Tanggal, HHMT, Lokasi, & Alasan Warna Merah Muda / Anomali)
+    if df_hhmt_rincian is not None and not df_hhmt_rincian.empty:
+        df_rinc_show = df_hhmt_rincian.copy()
+        def _rinc_prio(alasan_txt: str) -> int:
+            s_a = str(alasan_txt)
+            if any(tag in s_a for tag in ("[O1]", "[O2]", "[O3]")):
+                return 0
+            if any(tag in s_a for tag in ("[D1]", "[D2]")):
+                return 1
+            return 2
+
+        df_rinc_show["_prio"] = df_rinc_show["Alasan Penandaan"].map(_rinc_prio)
+        df_rinc_show = df_rinc_show.sort_values(by=["_prio", "No"]).reset_index(drop=True)
+
+        def _rinc_color(alasan_txt: str) -> str:
+            s_a = str(alasan_txt)
+            if any(tag in s_a for tag in ("[O1]", "[O2]", "[O3]")):
+                return config.WARNA_HHMT_MERAH
+            if any(tag in s_a for tag in ("[D1]", "[D2]")):
+                return config.WARNA_HHMT_KUNING
+            return config.WARNA_HHMT_ABU
+
+        all_colors_r = [_rinc_color(v) for v in df_rinc_show["Alasan Penandaan"].tolist()]
+        cols_rinc = [c for c in ("Pos Hujan", "Tahun", "Tanggal Kejadian", "HHMT (mm)", "Alasan Penandaan", "Nilai Pos Tetangga") if c in df_rinc_show.columns]
+        df_rinc_tbl = df_rinc_show[cols_rinc].rename(columns={
+            "Pos Hujan": "Lokasi (Pos)",
+            "Tanggal Kejadian": "Tanggal",
+            "Nilai Pos Tetangga": "Data Pos Tetangga",
+        })
+        rinc_widths = [1.55, 0.75, 1.25, 1.05, 4.15, 3.55] if len(df_rinc_tbl.columns) == 6 else None
+
+        for start_r in range(0, len(df_rinc_tbl), 7):
+            chunk_r = df_rinc_tbl.iloc[start_r : start_r + 7]
+            chunk_c = all_colors_r[start_r : start_r + 7]
+            part_lbl = f" (Bagian {start_r // 7 + 1})" if len(df_rinc_tbl) > 7 else ""
+            sl_rinc = _new_slide(
+                f"3. Rincian Penandaan HHMT — Alasan Warna{part_lbl}",
+                "Detail tanggal kejadian, lokasi pos, nilai HHMT, alasan penandaan merah muda/kuning/abu-abu, dan data tetangga",
+                "Menjelaskan secara transparan alasan setiap sel HHMT yang diberi tanda warna.",
+            )
+            _add_table_chunk(sl_rinc, chunk_r, 0.5, 1.32, 12.3, row_h=0.62, font_pt=9.0, row_colors=chunk_c, col_widths=rinc_widths, max_chars=220)
 
     # Pemeriksaan Data Harian Bulanan Pos Target (hanya tampilkan di PPT jika ada duplikat persis / melebihi SNI)
     df_hhmb_temuan = pd.DataFrame()
@@ -648,7 +796,57 @@ def susun_presentasi_pptx(
 
     _add_chart_slide("overlay", "5. Perbandingan Tahunan dengan Pos Sekitar (Overlay)")
     _add_chart_slide("scatter_regresi", "5. Perbandingan Harian dengan Pos Sekitar (Scatter Regresi)")
-    _add_chart_slide("jarak_vs_korelasi", "5. Hubungan Jarak vs Korelasi Spearman (Indikatif)")
+
+    # Siapkan tabel matriks jarak antar pos (km) untuk disandingkan di Slide Jarak vs Korelasi & Matriks Korelasi
+    df_mat_jarak_tbl = None
+    if geo_info and geo_info.get("df_matriks") is not None and not geo_info["df_matriks"].empty:
+        df_m_tmp = geo_info["df_matriks"].copy()
+        for col_m in df_m_tmp.columns:
+            df_m_tmp[col_m] = df_m_tmp[col_m].map(lambda v: f"{float(v):.2f}")
+        df_mat_jarak_tbl = df_m_tmp.reset_index().rename(columns={"index": "Pos Hujan"})
+
+    jvk_path = grafik_paths.get("jarak_vs_korelasi")
+    if jvk_path and Path(jvk_path).exists():
+        if df_mat_jarak_tbl is not None:
+            interp_jvk = _interpretasi_grafik("jarak_vs_korelasi", pos_utama, skor_info, dmc_dict, raps_dict, df_spearman_pos)
+            sl_jvk = _new_slide("5. Hubungan Jarak vs Korelasi Spearman (Indikatif)", pos_utama, interp_jvk)
+            _add_image_fit(sl_jvk, Path(jvk_path), 0.25, 1.45, 7.0, 4.6)
+            _add_table_chunk(sl_jvk, df_mat_jarak_tbl, 7.36, 2.25, 5.75, font_pt=8.5)
+            tb_jvk = sl_jvk.shapes.add_textbox(Inches(0.5), Inches(6.22), Inches(12.3), Inches(0.75))
+            tb_jvk.text_frame.word_wrap = True
+            p_jvk = tb_jvk.text_frame.paragraphs[0]
+            p_jvk.text = interp_jvk
+            p_jvk.font.name = FONT_NAME
+            p_jvk.font.size = Pt(12.5)
+            p_jvk.font.color.rgb = COLOR_TEXT
+        else:
+            _add_chart_slide("jarak_vs_korelasi", "5. Hubungan Jarak vs Korelasi Spearman (Indikatif)")
+
+    mk_path = grafik_paths.get("matriks_korelasi")
+    if mk_path and Path(mk_path).exists():
+        if df_mat_jarak_tbl is not None:
+            interp_mk = _interpretasi_grafik("matriks_korelasi", pos_utama, skor_info, dmc_dict, raps_dict, df_spearman_pos)
+            sl_mk = _new_slide("5. Matriks Korelasi Antar Pos (Spearman)", pos_utama, interp_mk)
+            _add_image_fit(sl_mk, Path(mk_path), 0.40, 1.32, 6.24, 4.85)
+            _add_table_chunk(sl_mk, df_mat_jarak_tbl, 6.95, 2.25, 5.95, font_pt=8.5)
+            tb_mk = sl_mk.shapes.add_textbox(Inches(0.5), Inches(6.22), Inches(12.3), Inches(0.75))
+            tb_mk.text_frame.word_wrap = True
+            p_mk = tb_mk.text_frame.paragraphs[0]
+            p_mk.text = interp_mk
+            p_mk.font.name = FONT_NAME
+            p_mk.font.size = Pt(12.5)
+            p_mk.font.color.rgb = COLOR_TEXT
+        else:
+            _add_chart_slide("matriks_korelasi", "5. Matriks Korelasi Antar Pos (Spearman)")
+
+    r_max_bul = _get_max_spearman_bulanan(df_spearman_pos)
+    sl_sp = _new_slide(
+        "5. Korelasi Antar Pos Sekitar (Spearman, Pearson & RMSE)",
+        f"Korelasi Bulanan Tertinggi rho = {r_max_bul:.3f}" if r_max_bul is not None else pos_utama,
+        "Hasil uji korelasi Spearman, Pearson r, dan RMSE antar pos sekitar (Bulanan Mentah, Anomali Bulanan, Total Tahunan).",
+    )
+    if df_spearman_pos is not None and not df_spearman_pos.empty:
+        _add_table_chunk(sl_sp, df_spearman_pos.head(10), 0.5, 1.25, 12.3, font_pt=10.5)
 
     # =========================================================================
     # BAGIAN 6: MASS CURVE
@@ -656,34 +854,23 @@ def susun_presentasi_pptx(
     _add_chart_slide("massa_ganda_rasio", "6. Mass Curve (Kurva Massa Ganda & Rasio)")
 
     # =========================================================================
-    # BAGIAN 7: KORELASI ANTAR POS & UJI TREND SPEARMAN (MODUL 1)
+    # BAGIAN 7: UJI TREND SPEARMAN (MODUL 1 - BAB 3.2)
     # =========================================================================
-    _add_chart_slide("matriks_korelasi", "7. Matriks Korelasi Antar Pos (Spearman)")
-
-    r_max_bul = _get_max_spearman_bulanan(df_spearman_pos)
-    sl_sp = _new_slide(
-        "7. Korelasi Antar Pos Sekitar (Spearman)",
-        f"Korelasi Bulanan Tertinggi r = {r_max_bul:.3f}" if r_max_bul is not None else pos_utama,
-        "Hasil uji korelasi Spearman antar pos sekitar (Bulanan Mentah, Anomali Bulanan, Total Tahunan).",
-    )
-    if df_spearman_pos is not None and not df_spearman_pos.empty:
-        _add_table_chunk(sl_sp, df_spearman_pos.head(10), 0.5, 1.25, 12.3, font_pt=11)
-
     tr_m = (modul1_res or {}).get("trend", {})
     sl_tr = _new_slide(
         "7. Uji Trend Spearman (Modul 1 - Bab 3.2)",
-        f"Pos Utama: {pos_utama} | Alpha = {config.DEFAULT_ALPHA:.2f}",
+        f"Pos Utama: {pos_utama} | Alpha = {config.DEFAULT_ALPHA:.2f} (Seri pasca-penyaringan outlier WRC)",
         (
-            "Rumus Modul 1 Bab 3.2: Kyi = 1..n (kronologis); Kxi = rank kecil->besar (ties = rata-rata); "
-            "Di = Kxi - Kyi; Rsp = 1 - 6*SUM(Di^2)/(n*(n^2-1)); tt = Rsp*SQRT((n-2)/(1-Rsp^2)), v = n - 2. "
-            "Kriteria: tidak ada trend jika t(v, 2.5%) < tt < t(v, 97.5%)."
+            "Rumus Modul 1 Bab 3.2: Kyᵢ = 1..n (kronologis); Kxᵢ = peringkat kecil→besar (ties = rata-rata); "
+            "Dᵢ = Kxᵢ − Kyᵢ; Rₛₚ = 1 − (6 ∑Dᵢ²) / [n(n² − 1)]; tₜ = Rₛₚ √[(n − 2) / (1 − Rₛₚ²)], v = n − 2. "
+            "Kriteria: tidak ada trend jika t(v, 2,5%) < tₜ < t(v, 97,5%)."
         ),
     )
     if tr_m.get("valid"):
         _add_bullets(sl_tr, 0.5, 1.3, 5.4, 5.4, [
-            "Rumus: Rsp = 1 - 6*SUM(Di^2)/(n*(n^2-1)), tt = Rsp*SQRT((n-2)/(1-Rsp^2))",
+            "Rumus: Rₛₚ = 1 − (6 ∑Dᵢ²) / [n(n² − 1)],   tₜ = Rₛₚ √[(n − 2) / (1 − Rₛₚ²)]",
             f"n = {tr_m['n']} tahun (v = {tr_m['v']})",
-            f"Rsp = {tr_m['Rsp']:.4f} | tt = {tr_m['tt_str']}",
+            f"Rₛₚ = {tr_m['Rsp']:.4f}  |  tₜ = {tr_m['tt_str']}",
             f"Batas kritis t: [{tr_m['t_kritis_bawah']:.4f}, {tr_m['t_kritis_atas']:.4f}]",
             f"Kesimpulan: {tr_m['kesimpulan']}",
         ], font_pt=12)
@@ -707,8 +894,8 @@ def susun_presentasi_pptx(
     )
     if out_m.get("valid"):
         out_bullets = [
-            "Rumus: Y_H = ybar + Kn*Sy; Y_L = ybar - Kn*Sy (y = log10 HHMT)",
-            f"n = {out_m['n']} | ybar = {out_m['ybar']:.4f} | Sy = {out_m['Sy']:.4f} | Cs = {out_m['Cs']:.4f} | Kn = {out_m['Kn']:.4f}",
+            "Rumus: Yₕ = ȳ + Kₙ·Sᵧ;  Yₗ = ȳ − Kₙ·Sᵧ  (y = log₁₀ HHMT)",
+            f"n = {out_m['n']} | ȳ = {out_m['ybar']:.4f} | Sᵧ = {out_m['Sy']:.4f} | Cₛ = {out_m['Cs']:.4f} | Kₙ = {out_m['Kn']:.4f}",
             f"Batas bawah = {out_m['batas_bawah_mm']:.1f} mm | Batas atas = {out_m['batas_atas_mm']:.1f} mm",
             f"Kesimpulan: {out_m['kesimpulan']}",
         ]
@@ -733,9 +920,9 @@ def susun_presentasi_pptx(
     )
     if ind_m.get("valid"):
         ind_bullets = [
-            "Rumus: r1 = Cov_lag1 / Var; L, U = (-1 ± 1.96*SQRT(n-2))/(n-1)",
+            "Rumus: r₁ = ∑(xᵢ − x̄)(xᵢ₊₁ − x̄) / ∑(xᵢ − x̄)²;  L, U = (−1 ± 1,96√(n − 2)) / (n − 1)",
             f"n = {ind_m['n']} (celah tahun = {ind_m.get('n_celah', 0)})",
-            f"r1 = {ind_m['r1']:.4f} | Batas [L, U] = [{ind_m['L']:.4f}, {ind_m['U']:.4f}]",
+            f"r₁ = {ind_m['r1']:.4f} | Batas [L, U] = [{ind_m['L']:.4f}, {ind_m['U']:.4f}]",
             f"Kesimpulan: {ind_m['kesimpulan']}",
         ]
     else:
@@ -753,14 +940,14 @@ def susun_presentasi_pptx(
         f"Pos Utama: {pos_utama} | Bab 3.3 Modul 1",
         (
             "Rumus Modul 1 Bab 3.3: Split-half kronologis n1=floor(n/2), n2=n-n1. "
-            "Uji F: Ft = s1^2/s2^2 (dua sisi alpha=5%). Uji t pooled variance: "
+            "Uji F: Ft = s_besar^2/s_kecil^2 < F(v1, v2, 97.5%) pada alpha=5%. Uji t pooled variance: "
             "tt = (xbar1-xbar2)/SQRT((((n1-1)s1^2+(n2-1)s2^2)/(n1+n2-2))*(1/n1+1/n2)), v = n1+n2-2."
         ),
     )
     if st_m.get("valid"):
         st_bullets = [
-            f"Split-half: n1={st_m['n1']} (mean={st_m['mean1']:.1f}), n2={st_m['n2']} (mean={st_m['mean2']:.1f})",
-            f"Uji F: Ft = {st_m['Ft_str']}, kritis = [{st_m['F_kritis_bawah']:.3f}, {st_m['F_kritis_atas']:.3f}] -> {st_m['kesimpulan_f']}",
+            f"Split-half: n1={st_m['n1']} (mean={st_m['mean1']:.1f}, s1={st_m['s1']:.2f}), n2={st_m['n2']} (mean={st_m['mean2']:.1f}, s2={st_m['s2']:.2f})",
+            f"Uji F: Ft = {st_m['Ft_str']} < F(v1={st_m['v1']}, v2={st_m['v2']}, 97.5%) = {st_m['F_kritis_atas']:.3f} -> {st_m['kesimpulan_f']}",
             f"Uji t (pooled, v={st_m['v_t']}): tt = {st_m['tt']:.4f}, kritis = [{st_m['t_kritis_bawah']:.3f}, {st_m['t_kritis_atas']:.3f}] -> {st_m['kesimpulan_t']}",
         ]
     else:
@@ -788,18 +975,8 @@ def susun_presentasi_pptx(
     short_bullets = [p[:180] + ("..." if len(p) > 180 else "") for p in paras[:6]]
     _add_bullets(sl10, 0.7, 1.4, 11.9, 5.2, short_bullets or ["Analisis selesai."], font_pt=14)
 
-    if config.TAMPILKAN_UJI_TAMBAHAN:
-        _add_chart_slide("raps", f"Lampiran Uji Tambahan (di luar Modul 1): Kurva RAPS - {pos_utama}")
-        if df_rekap_tambahan is not None and not df_rekap_tambahan.empty:
-            for start_r in range(0, len(df_rekap_tambahan), 10):
-                chunk = df_rekap_tambahan.iloc[start_r : start_r + 10]
-                part_lbl = f" (Bagian {start_r // 10 + 1})" if len(df_rekap_tambahan) > 10 else ""
-                sl_ut = _new_slide(
-                    f"Lampiran: Uji Tambahan (di luar Modul 1){part_lbl}",
-                    "Informasi tambahan — tidak memengaruhi skor maupun kesimpulan utama",
-                    "Mann-Kendall, IQR/MAD/Grubbs, Soewarno/Durbin-Watson/Runs Test, Pettitt, SNHT, Buishand, von Neumann, RAPS, dan DMC.",
-                )
-                _add_table_chunk(sl_ut, chunk, 0.5, 1.3, 12.3, font_pt=10)
+    # Slide Lampiran Uji Tambahan (di luar Modul 1) & Kurva RAPS tidak ditampilkan di PPTX
+    # agar presentasi fokus pada 11 pokok bahasan utama (tetap tersedia di PDF & Excel).
 
     sl11 = _new_slide(
         "Lampiran: Metodologi & Daftar Berkas",
@@ -814,6 +991,43 @@ def susun_presentasi_pptx(
     if output_files_list:
         app_bullets.append(f"Berkas hasil: {', '.join(output_files_list[:6])}.")
     _add_bullets(sl11, 0.7, 1.4, 11.9, 5.2, app_bullets, font_pt=14)
+
+    # Slide Penutup: Terima Kasih
+    slide_no += 1
+    sl_end = prs.slides.add_slide(blank_layout)
+    _set_bg(sl_end, COLOR_NAVY)
+    accent_end = sl_end.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(5.96), Inches(2.35), Inches(1.4), Inches(0.1))
+    accent_end.fill.solid()
+    accent_end.fill.fore_color.rgb = COLOR_YELLOW
+    accent_end.line.fill.background()
+
+    tb_end = sl_end.shapes.add_textbox(Inches(0.8), Inches(2.65), Inches(11.73), Inches(2.6))
+    tf_end = tb_end.text_frame
+    tf_end.word_wrap = True
+    p_end = tf_end.paragraphs[0]
+    p_end.alignment = PP_ALIGN.CENTER
+    p_end.text = "Terima Kasih"
+    p_end.font.name = FONT_NAME
+    p_end.font.size = Pt(44)
+    p_end.font.bold = True
+    p_end.font.color.rgb = COLOR_WHITE
+
+    p_end2 = tf_end.add_paragraph()
+    p_end2.alignment = PP_ALIGN.CENTER
+    p_end2.text = f"Analisis Kualitas & Konsistensi Data Curah Hujan — Pos {pos_utama}"
+    p_end2.font.name = FONT_NAME
+    p_end2.font.size = Pt(16)
+    p_end2.font.color.rgb = COLOR_YELLOW
+    p_end2.space_before = Pt(14)
+
+    p_end3 = tf_end.add_paragraph()
+    p_end3.alignment = PP_ALIGN.CENTER
+    p_end3.text = f"{wilayah}" + (f"  |  {instansi}" if instansi else "")
+    p_end3.font.name = FONT_NAME
+    p_end3.font.size = Pt(13)
+    p_end3.font.color.rgb = COLOR_ROW_ALT
+    p_end3.space_before = Pt(8)
+    _set_notes(sl_end, f"Halaman penutup presentasi analisis data curah hujan pos {pos_utama}.")
 
     pptx_path.parent.mkdir(parents=True, exist_ok=True)
     prs.save(str(pptx_path))
@@ -859,6 +1073,7 @@ def build_ppt_from_existing_process(proc_dir: Path) -> Dict[str, Any]:
     excel_files = list((proc_dir / "excel").glob("*.xlsx")) if (proc_dir / "excel").exists() else list(proc_dir.glob("*.xlsx"))
     df_status = pd.DataFrame()
     df_hhmt = pd.DataFrame()
+    df_hhmt_rincian = pd.DataFrame()
     df_hhmb = pd.DataFrame()
     df_dup_bulanan_antar_pos = pd.DataFrame()
     df_rekap = pd.DataFrame()
@@ -870,6 +1085,8 @@ def build_ppt_from_existing_process(proc_dir: Path) -> Dict[str, Any]:
             df_status = xl.parse("Status_Kelengkapan")
         if "HHMT" in xl.sheet_names:
             df_hhmt = xl.parse("HHMT")
+        if "Rincian_HHMT" in xl.sheet_names:
+            df_hhmt_rincian = xl.parse("Rincian_HHMT")
         if "HHMB_Pos_Utama" in xl.sheet_names:
             df_hhmb = xl.parse("HHMB_Pos_Utama")
         if "Duplikat_Bulanan_Antar_Pos" in xl.sheet_names:
@@ -894,6 +1111,12 @@ def build_ppt_from_existing_process(proc_dir: Path) -> Dict[str, Any]:
                     key = "heatmap_pipeline"
                 elif key == "heatmap_pos_utama_selisih":
                     key = "heatmap_selisih"
+                elif key == "heatmap_hujan_murni":
+                    key = "heatmap_hujan_murni"
+                elif key == "heatmap_hujan_anomali":
+                    key = "heatmap_hujan_anomali"
+                elif key == "garis_pipeline_pos_utama":
+                    key = "garis_pipeline"
                 grafik_paths[key] = png
 
     out_ppt = proc_dir / "presentasi" / f"{proc_dir.name}.pptx"
@@ -923,4 +1146,5 @@ def build_ppt_from_existing_process(proc_dir: Path) -> Dict[str, Any]:
         df_hhmb=df_hhmb,
         df_duplikat_bulanan_antar_pos=df_dup_bulanan_antar_pos,
         df_rekap_tambahan=df_rekap_tambahan,
+        df_hhmt_rincian=df_hhmt_rincian,
     )

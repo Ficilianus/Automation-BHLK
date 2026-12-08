@@ -168,6 +168,7 @@ def hitung_skor_kualitas_transparan(
         "pos": pos_utama,
         "skor_total": total_skor,
         "label": label,
+        "kategori": label,
         "warna": warna,
         "deskripsi": kategori_desc,
         "penalti_fisik": penalti_fisik,
@@ -606,6 +607,7 @@ def hitung_skor_kualitas_modul1(
         "pos": pos_utama,
         "skor_total": total_skor,
         "label": label,
+        "kategori": label,
         "warna": warna,
         "deskripsi": kategori_desc,
         "penalti_fisik": penalti_fisik,
@@ -678,9 +680,9 @@ def buat_tabel_rekap_modul1(modul1_res: Dict[str, Any]) -> pd.DataFrame:
     if st.get("valid"):
         rekap.append({
             "Uji Statistik (Modul 1)": "3a. Uji Stabilitas Varians (Uji F)",
-            "Hipotesis / Kriteria": f"F(v1={st['v1']}, v2={st['v2']}) dua sisi alpha=5%",
+            "Hipotesis / Kriteria": f"Ft < F(v1={st['v1']}, v2={st['v2']}, 97.5%)",
             "Statistik Uji": f"n1={st['n1']}, n2={st['n2']}, Ft={st['Ft_str']}",
-            "Nilai Batas / Kritis": f"[{st['F_kritis_bawah']:.4f}, {st['F_kritis_atas']:.4f}]",
+            "Nilai Batas / Kritis": f"F(97.5%) = {st['F_kritis_atas']:.4f}",
             "Keputusan": st["kesimpulan_f"],
             "Makna Hidrologis": "Sebaran varians paruh awal & akhir konsisten" if st["stabil_varians"] else "Terjadi perubahan varians antar periode",
         })

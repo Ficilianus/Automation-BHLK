@@ -113,19 +113,28 @@ def test_perhitungan_independen_toleransi_1e9():
     assert abs(res_tr["t_kritis_bawah"] - t_low) < 1e-9
     assert abs(res_tr["t_kritis_atas"] - t_high) < 1e-9
 
-    # 3. Stabilitas F & t independen (n = 25 ganjil -> n1=12, n2=13)
+    # 3. Stabilitas F & t independen (n = 25 ganjil -> n1=12, n2=13; Ft = s_besar^2 / s_kecil^2 >= 1)
     res_st = uji_stabilitas_f_t_modul1(s, alpha=0.05)
     n1 = n // 2
     n2 = n - n1
     g1, g2 = np.array(vals[:n1]), np.array(vals[n1:])
     s1 = math.sqrt((np.sum(g1 ** 2) - (np.sum(g1) ** 2) / n1) / (n1 - 1))
     s2 = math.sqrt((np.sum(g2 ** 2) - (np.sum(g2) ** 2) / n2) / (n2 - 1))
-    ft_ind = (s1 ** 2) / (s2 ** 2)
+    ft_ind = max(s1 ** 2, s2 ** 2) / min(s1 ** 2, s2 ** 2)
+    v1_ind, v2_ind = (n1 - 1, n2 - 1) if (s1 ** 2) >= (s2 ** 2) else (n2 - 1, n1 - 1)
+    f975_ind = stats.f.ppf(0.975, v1_ind, v2_ind)
     sp2 = ((n1 - 1) * (s1 ** 2) + (n2 - 1) * (s2 ** 2)) / (n1 + n2 - 2)
     tt_st_ind = (np.mean(g1) - np.mean(g2)) / math.sqrt(sp2 * (1.0 / n1 + 1.0 / n2))
     assert res_st["n1"] == n1 and res_st["n2"] == n2
+    assert res_st["Ft"] >= 1.0
     assert abs(res_st["Ft"] - ft_ind) < 1e-9
+    assert abs(res_st["F_kritis_975"] - f975_ind) < 1e-9
     assert abs(res_st["tt"] - tt_st_ind) < 1e-9
+
+    # Uji juga kasus dibalik ketika varians bagian 2 > bagian 1
+    s_rev = pd.Series(list(g2) + list(g1), index=tahun[: len(g2) + len(g1)], dtype=float)
+    res_st_rev = uji_stabilitas_f_t_modul1(s_rev, alpha=0.05)
+    assert res_st_rev["Ft"] >= 1.0
 
     # 4. Independensi Box-Jenkins independen
     res_ind = uji_independensi_box_jenkins_modul1(s)
@@ -222,7 +231,7 @@ def test_citanduy_integrasi_dan_konsistensi():
             wilayah="DAS Citanduy",
             instansi="Balai Teknik Bendungan",
             pos_utama_in="Ciamis",
-            pos_pembanding_in=["Cineam", "Danasari"],
+            pos_pembanding_in=["Cineam", "Danasari", "Gunung Putri", "Janggala", "Sidamulih"],
             period_mode="best10",
             start_date_in=None,
             end_date_in=None,
@@ -331,6 +340,17 @@ def test_citanduy_integrasi_dan_konsistensi():
         for h, cnt in seen_hashes.items():
             max_ok = 2 if h in allowed_twice else 1
             assert cnt <= max_ok, f"Ditemukan PNG duplikat berlebih ({cnt}x) di PPTX!"
+
+        # Cek setiap slide '3. Analisis HHMT Tahunan' (Kelompok 1 & Kelompok 2) wajib memuat Pos Utama ('Ciamis')
+        hhmt_slides = []
+        for sl in prs.slides:
+            texts = [sh.text for sh in sl.shapes if sh.has_text_frame]
+            joined = "\n".join(texts)
+            if "3. Analisis HHMT Tahunan" in joined:
+                hhmt_slides.append(joined)
+        assert len(hhmt_slides) >= 2, f"Harusnya minimal 2 slide kelompok HHMT untuk 5 pembanding, didapat {len(hhmt_slides)}"
+        for idx_s, txt_s in enumerate(hhmt_slides, start=1):
+            assert "Ciamis" in txt_s and "(Pos Target)" in txt_s, f"Kelompok HHMT ke-{idx_s} tidak menyertakan Pos Utama!"
 
 
 def test_geo_das_dan_matriks_semua_pasangan():

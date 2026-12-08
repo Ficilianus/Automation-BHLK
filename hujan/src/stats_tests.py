@@ -28,13 +28,59 @@ def format_p_value(p: float) -> str:
     return f"{p:.4f}"
 
 
+def _spearman_rsp_modul1(x_arr: np.ndarray, y_arr: np.ndarray) -> Tuple[float, float, float]:
+    """
+    Menghitung koefisien korelasi rank Spearman sesuai rumus Modul 1 Bab 3.2:
+    Rsp = 1 - 6 * SUM(Di^2) / (n * (n^2 - 1)), Di = Kxi - Kyi (ties = rata-rata),
+    tt = Rsp * SQRT((n - 2) / (1 - Rsp^2)), v = n - 2.
+    Mengembalikan (Rsp, tt, p_value_dua_sisi).
+    """
+    x = np.asarray(x_arr, dtype=float)
+    y = np.asarray(y_arr, dtype=float)
+    n = len(x)
+    if n < 3:
+        return 0.0, 0.0, 1.0
+    kx = stats.rankdata(x, method="average")
+    ky = stats.rankdata(y, method="average")
+    di = kx - ky
+    rsp = float(1.0 - (6.0 * np.sum(di ** 2)) / (n * (n ** 2 - 1)))
+    rsp = float(np.clip(rsp, -1.0, 1.0))
+    v = n - 2
+    if abs(rsp) >= 1.0 - 1e-12:
+        tt = float("inf") if rsp > 0 else float("-inf")
+        return rsp, tt, 0.0
+    tt = float(rsp * np.sqrt(v / (1.0 - rsp ** 2)))
+    p_val = float(2.0 * (1.0 - stats.t.cdf(abs(tt), v)))
+    return rsp, tt, p_val
+
+
+def _pearson_dan_rmse_modul1(y_obs: np.ndarray, y_ref: np.ndarray) -> Tuple[Optional[float], Optional[float]]:
+    """
+    Menghitung Koefisien Korelasi Pearson (r) dan RMSE sesuai Modul 1 Bab 4.1 (hal. 4-2 & 4-3):
+    r = SUM((Yi - Ybar)*(Yhat_i - Yhat_bar)) / (SQRT(SUM((Yi - Ybar)^2)) * SQRT(SUM((Yhat_i - Yhat_bar)^2)))
+    RMSE = SQRT((1/n) * SUM((yi - yhat_i)^2))
+    """
+    yo = np.asarray(y_obs, dtype=float)
+    yr = np.asarray(y_ref, dtype=float)
+    n = len(yo)
+    if n < 2:
+        return None, None
+    rmse = float(np.sqrt(np.mean((yo - yr) ** 2)))
+    do = yo - np.mean(yo)
+    dr = yr - np.mean(yr)
+    denom = float(np.sqrt(np.sum(do ** 2)) * np.sqrt(np.sum(dr ** 2)))
+    r_pearson = float(np.sum(do * dr) / denom) if denom > 0 else 0.0
+    return r_pearson, rmse
+
+
 def uji_spearman_antar_pos_lengkap(
     df_harian: pd.DataFrame,
     pos_utama: str,
     pos_pembanding: List[str]
 ) -> pd.DataFrame:
     """
-    Menghitung korelasi Spearman 3 varian:
+    Menghitung korelasi Spearman (rumus Modul 1 Bab 3.2) serta Pearson r & RMSE (Modul 1 Bab 4.1)
+    pada 3 varian:
     (1) Data Bulanan Mentah
     (2) Anomali Bulanan (nilai bulanan dikurangi rata-rata bulan bersangkutan)
     (3) Total Tahunan
@@ -48,63 +94,44 @@ def uji_spearman_antar_pos_lengkap(
 
     hasil = []
     for pb in pos_pembanding:
-        # 1. Bulanan Mentah
-        sub_m = df_m[[pos_utama, pb]].dropna()
-        if len(sub_m) >= 5:
-            rho_m, p_m = stats.spearmanr(sub_m[pos_utama], sub_m[pb])
-            hasil.append({
-                "Pasangan Pos": f"{pos_utama} vs {pb}",
-                "Varian Data": "Bulanan Mentah",
-                "Jumlah Data (n)": len(sub_m),
-                "Koefisien Rho": round(float(rho_m), 3),
-                "P-Value": format_p_value(p_m),
-                "Keputusan": "Signifikan (H0 ditolak)" if p_m < 0.05 else "Tidak Signifikan",
-                "Kekuatan": "Sangat Kuat" if abs(rho_m) >= 0.8 else ("Kuat" if abs(rho_m) >= 0.6 else "Sedang")
-            })
-
-        # 2. Anomali Bulanan
-        sub_anom = df_anomali[[pos_utama, pb]].dropna()
-        if len(sub_anom) >= 5:
-            rho_a, p_a = stats.spearmanr(sub_anom[pos_utama], sub_anom[pb])
-            hasil.append({
-                "Pasangan Pos": f"{pos_utama} vs {pb}",
-                "Varian Data": "Anomali Bulanan",
-                "Jumlah Data (n)": len(sub_anom),
-                "Koefisien Rho": round(float(rho_a), 3),
-                "P-Value": format_p_value(p_a),
-                "Keputusan": "Signifikan (H0 ditolak)" if p_a < 0.05 else "Tidak Signifikan",
-                "Kekuatan": "Sangat Kuat" if abs(rho_a) >= 0.8 else ("Kuat" if abs(rho_a) >= 0.6 else "Sedang")
-            })
-
-        # 3. Total Tahunan
-        sub_y = df_y[[pos_utama, pb]].dropna()
-        if len(sub_y) >= 5:
-            rho_y, p_y = stats.spearmanr(sub_y[pos_utama], sub_y[pb])
-            hasil.append({
-                "Pasangan Pos": f"{pos_utama} vs {pb}",
-                "Varian Data": "Total Tahunan",
-                "Jumlah Data (n)": len(sub_y),
-                "Koefisien Rho": round(float(rho_y), 3),
-                "P-Value": format_p_value(p_y),
-                "Keputusan": "Signifikan (H0 ditolak)" if p_y < 0.05 else "Tidak Signifikan",
-                "Kekuatan": "Sangat Kuat" if abs(rho_y) >= 0.8 else ("Kuat" if abs(rho_y) >= 0.6 else "Sedang")
-            })
+        for nama_var, df_src in (
+            ("Bulanan Mentah", df_m),
+            ("Anomali Bulanan", df_anomali),
+            ("Total Tahunan", df_y),
+        ):
+            sub = df_src[[pos_utama, pb]].dropna()
+            if len(sub) >= 5:
+                u_vals = sub[pos_utama].values
+                p_vals = sub[pb].values
+                rho_v, _, p_v = _spearman_rsp_modul1(u_vals, p_vals)
+                r_pear, rmse_v = _pearson_dan_rmse_modul1(u_vals, p_vals)
+                hasil.append({
+                    "Pasangan Pos": f"{pos_utama} vs {pb}",
+                    "Varian Data": nama_var,
+                    "Jumlah Data (n)": len(sub),
+                    "Koefisien Rho": round(float(rho_v), 3),
+                    "Pearson r": round(float(r_pear), 3) if r_pear is not None else None,
+                    "RMSE (mm)": round(float(rmse_v), 2) if rmse_v is not None else None,
+                    "P-Value": format_p_value(p_v),
+                    "Keputusan": "Signifikan (H0 ditolak)" if p_v < 0.05 else "Tidak Signifikan",
+                    "Kekuatan": "Sangat Kuat" if abs(rho_v) >= 0.8 else ("Kuat" if abs(rho_v) >= 0.6 else "Sedang")
+                })
 
     return pd.DataFrame(hasil)
 
 
 def uji_tren_mann_kendall_dan_spearman(s_tahunan: pd.Series, alpha: float = 0.05) -> Dict:
-    """Uji tren waktu: Spearman Rank vs Tahun dan Mann-Kendall + Sen's slope."""
+    """Uji tren waktu: Spearman Rank vs Tahun (rumus Modul 1 Bab 3.2) dan Mann-Kendall + Sen's slope."""
     s = s_tahunan.dropna().sort_index()
     n = len(s)
     if n < 5:
         return {"valid": False, "pesan": f"Data tahunan tidak cukup untuk uji tren (n={n} < 5)."}
 
     tahun = s.index.values.astype(float)
-    nilai = s.values
+    nilai = s.values.astype(float)
 
-    # Spearman rank terhadap tahun
-    rho, p_spearman = stats.spearmanr(tahun, nilai)
+    # Spearman rank terhadap tahun (rumus Modul 1 Bab 3.2)
+    rho, _, p_spearman = _spearman_rsp_modul1(nilai, tahun)
 
     # Mann-Kendall
     s_stat = 0
@@ -323,26 +350,38 @@ def uji_independensi_lengkap(s_tahunan: pd.Series, alpha: float = 0.05) -> Dict:
 # ==============================================================================
 
 def uji_f_dan_t_split(s_tahunan: pd.Series, alpha: float = 0.05) -> Dict:
-    """Uji F (kestabilan varians) dan Uji t (kestabilan rata-rata) split-half."""
-    s = s_tahunan.dropna().sort_index().values
+    """Uji F (kestabilan varians, Ft = s_besar^2 / s_kecil^2 < F_{97.5%}) dan Uji t pooled (Modul 1 Bab 3.3)."""
+    s = s_tahunan.dropna().sort_index().values.astype(float)
     n = len(s)
     if n < 6:
         return {"valid": False, "pesan": "n < 6 untuk split-half"}
 
     mid = n // 2
     g1, g2 = s[:mid], s[mid:]
-    var1, var2 = np.var(g1, ddof=1), np.var(g2, ddof=1)
-    f_stat = float(var1 / var2) if var2 > 0 else 1.0
-    df1, df2 = len(g1) - 1, len(g2) - 1
-    p_f = float(2 * min(stats.f.cdf(f_stat, df1, df2), 1 - stats.f.cdf(f_stat, df1, df2)))
-    homogen_f = p_f > alpha
+    n1, n2 = len(g1), len(g2)
+    var1, var2 = float(np.var(g1, ddof=1)), float(np.var(g2, ddof=1))
+    if np.isclose(var1, 0.0) and np.isclose(var2, 0.0):
+        f_stat, df1, df2, p_f, homogen_f = 1.0, n1 - 1, n2 - 1, 1.0, True
+    elif var1 >= var2:
+        df1, df2 = n1 - 1, n2 - 1
+        f_stat = float(var1 / var2) if var2 > 0 else float("inf")
+        f_crit = float(stats.f.ppf(1.0 - alpha / 2.0, df1, df2))
+        p_f = float(2.0 * (1.0 - stats.f.cdf(f_stat, df1, df2))) if np.isfinite(f_stat) else 0.0
+        homogen_f = bool(f_stat < f_crit)
+    else:
+        df1, df2 = n2 - 1, n1 - 1
+        f_stat = float(var2 / var1) if var1 > 0 else float("inf")
+        f_crit = float(stats.f.ppf(1.0 - alpha / 2.0, df1, df2))
+        p_f = float(2.0 * (1.0 - stats.f.cdf(f_stat, df1, df2))) if np.isfinite(f_stat) else 0.0
+        homogen_f = bool(f_stat < f_crit)
 
-    t_stat, p_t = stats.ttest_ind(g1, g2, equal_var=homogen_f)
+    t_stat, p_t = stats.ttest_ind(g1, g2, equal_var=True)
     homogen_t = float(p_t) > alpha
 
     return {
         "valid": True,
-        "f_stat": round(f_stat, 3), "p_f": p_f, "p_f_str": format_p_value(p_f), "homogen_varians": homogen_f,
+        "f_stat": round(f_stat, 3) if np.isfinite(f_stat) else float("inf"),
+        "p_f": p_f, "p_f_str": format_p_value(p_f), "homogen_varians": homogen_f,
         "t_stat": round(float(t_stat), 3), "p_t": float(p_t), "p_t_str": format_p_value(float(p_t)), "homogen_rata": homogen_t
     }
 
@@ -941,10 +980,13 @@ def uji_stabilitas_f_t_modul1(
     alpha: float = config.DEFAULT_ALPHA,
 ) -> Dict:
     """
-    3. Uji Stabilitas Varians (F) dan Mean (t) Split-Half (Bab 3.3 Modul 1):
-    - n1 = floor(n/2), n2 = n - n1 secara kronologis (A2)
-    - Ft = s1^2 / s2^2, v1 = n1 - 1, v2 = n2 - 1, dua sisi (A3)
-    - tt = (xbar1 - xbar2) / SQRT(((n1-1)*s1^2 + (n2-1)*s2^2)/(n1+n2-2) * (1/n1 + 1/n2)), v = n1+n2-2 (pooled variance)
+    3. Uji Stabilitas Varians (F) dan Mean (t) Split-Half (Bab 3.3 Modul 1, hal. 3-3 & 3-4):
+    - n1 = floor(n/2), n2 = n - n1 secara kronologis
+    - s = [ (SUM(xi^2) - (SUM(Xi))^2 / n) / (n - 1) ]^0.5
+    - Uji F: Ft = s_besar^2 / s_kecil^2 >= 1 dengan v1 = n_besar - 1, v2 = n_kecil - 1;
+      Varians stabil pada tingkat kesalahan 5% apabila Ft < F{v1, v2, 97.5%}
+    - Uji t: tt = (xbar1 - xbar2) / SQRT(((n1-1)*s1^2 + (n2-1)*s2^2)/(n1+n2-2) * (1/n1 + 1/n2)),
+      v = n1 + n2 - 2 (pooled variance); Mean stabil bila t{v, 2.5%} < tt < t{v, 97.5%}
     """
     s = s_hhmt.dropna().sort_index()
     n = len(s)
@@ -972,25 +1014,46 @@ def uji_stabilitas_f_t_modul1(
     s2 = float(np.sqrt((np.sum(g2 ** 2) - (np.sum(g2) ** 2) / n2) / (n2 - 1)))
     var1, var2 = s1 ** 2, s2 ** 2
 
-    v1, v2 = n1 - 1, n2 - 1
-    f_crit_low = float(stats.f.ppf(alpha / 2.0, v1, v2))
-    f_crit_high = float(stats.f.ppf(1.0 - alpha / 2.0, v1, v2))
-
     peringatan = ""
     if np.isclose(var1, 0.0) and np.isclose(var2, 0.0):
+        v1, v2 = n1 - 1, n2 - 1
+        pembilang_f = "Bagian 1"
         ft = 1.0
+        f_crit_low = float(stats.f.ppf(alpha / 2.0, v1, v2))
+        f_crit_high = float(stats.f.ppf(1.0 - alpha / 2.0, v1, v2))
         stabil_f = True
         kesimpulan_f = "Varians stabil (seri konstan, s1^2 = s2^2 = 0)"
         peringatan = "Kedua bagian memiliki varians nol (seri konstan)."
-    elif np.isclose(var2, 0.0):
-        ft = float("inf")
-        stabil_f = False
-        kesimpulan_f = "Varians tidak stabil (s2^2 = 0)"
-        peringatan = "Varians bagian kedua bernilai nol."
+    elif var1 >= var2:
+        v1, v2 = n1 - 1, n2 - 1
+        pembilang_f = "Bagian 1"
+        f_crit_low = float(stats.f.ppf(alpha / 2.0, v1, v2))
+        f_crit_high = float(stats.f.ppf(1.0 - alpha / 2.0, v1, v2))
+        if np.isclose(var2, 0.0):
+            ft = float("inf")
+            stabil_f = False
+            kesimpulan_f = "Varians tidak stabil (s2^2 = 0)"
+            peringatan = "Varians bagian kedua bernilai nol."
+        else:
+            ft = float(var1 / var2)
+            stabil_f = bool(ft < f_crit_high)
+            kesimpulan_f = "Varians stabil (homogen)" if stabil_f else "Varians tidak stabil"
     else:
-        ft = float(var1 / var2)
-        stabil_f = bool(f_crit_low < ft < f_crit_high)
-        kesimpulan_f = "Varians stabil (homogen)" if stabil_f else "Varians tidak stabil"
+        v1, v2 = n2 - 1, n1 - 1
+        pembilang_f = "Bagian 2"
+        f_crit_low = float(stats.f.ppf(alpha / 2.0, v1, v2))
+        f_crit_high = float(stats.f.ppf(1.0 - alpha / 2.0, v1, v2))
+        if np.isclose(var1, 0.0):
+            ft = float("inf")
+            stabil_f = False
+            kesimpulan_f = "Varians tidak stabil (s1^2 = 0)"
+            peringatan = "Varians bagian pertama bernilai nol."
+        else:
+            ft = float(var2 / var1)
+            stabil_f = bool(ft < f_crit_high)
+            kesimpulan_f = "Varians stabil (homogen)" if stabil_f else "Varians tidak stabil"
+
+    ft_rasio_12 = float(var1 / var2) if not np.isclose(var2, 0.0) else float("inf")
 
     v_t = n1 + n2 - 2
     t_crit_low = float(stats.t.ppf(alpha / 2.0, v_t))
@@ -1028,8 +1091,11 @@ def uji_stabilitas_f_t_modul1(
         "s2": float(s2),
         "v1": v1,
         "v2": v2,
+        "pembilang_f": pembilang_f,
         "Ft": float(ft) if np.isfinite(ft) else float("inf"),
         "Ft_str": f"{ft:.4f}" if np.isfinite(ft) else "inf",
+        "Ft_rasio_12": ft_rasio_12,
+        "F_kritis_975": float(f_crit_high),
         "F_kritis_bawah": float(f_crit_low),
         "F_kritis_atas": float(f_crit_high),
         "stabil_varians": stabil_f,

@@ -33,7 +33,7 @@ plt.rcParams.update({
     "figure.dpi": 200
 })
 
-NAMA_BULAN_SINGKAT = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Ags", "Sep", "Okt", "Nov", "Des"]
+NAMA_BULAN_SINGKAT = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"]
 
 
 def plot_deret_bulanan(df_bulanan: pd.DataFrame, output_dir: Path) -> Path:
@@ -43,6 +43,9 @@ def plot_deret_bulanan(df_bulanan: pd.DataFrame, output_dir: Path) -> Path:
     for col in df_bulanan.columns:
         ax.plot(x_idx, df_bulanan[col], marker="o", markersize=3, label=col, alpha=0.85)
 
+    max_v = float(np.nanmax(df_bulanan.values)) if df_bulanan.notna().any().any() else 10.0
+    ax.set_ylim(bottom=min(-1.0, -0.04 * max(max_v, 10.0)))
+    ax.axhline(0, color="#94A3B8", linewidth=0.8, linestyle="-", zorder=1)
     ax.set_title("Deret Waktu Curah Hujan Bulanan")
     ax.set_xlabel("Waktu (Bulan - Tahun)")
     ax.set_ylabel("Curah Hujan Bulanan (mm)")
@@ -247,6 +250,12 @@ def plot_scatter_regresi(df_harian: pd.DataFrame, pos_utama: str, pos_pembanding
         else:
             ax.scatter(x, y, color="#1f77b4")
 
+        max_x = float(x.max()) if len(x) > 0 and pd.notna(x.max()) else 10.0
+        max_y = float(y.max()) if len(y) > 0 and pd.notna(y.max()) else 10.0
+        ax.set_xlim(left=min(-1.0, -0.04 * max(max_x, 10.0)))
+        ax.set_ylim(bottom=min(-1.0, -0.04 * max(max_y, 10.0)))
+        ax.axhline(0, color="#CBD5E1", linewidth=0.7, zorder=0)
+        ax.axvline(0, color="#CBD5E1", linewidth=0.7, zorder=0)
         ax.set_title(f"{pos_utama} vs {p}")
         ax.set_xlabel(f"{p} (mm)")
         if idx == 0:
@@ -291,6 +300,9 @@ def plot_kurva_massa_ganda_dan_rasio(
                 ax1.plot(cum_data[f"cum_{pb}"], y_utama, linestyle="--", color=c, alpha=0.7,
                          label=f"vs {pb} ($R^2$={info_pb.get('r2', 0):.2f})")
 
+        max_cx = float(np.nanmax(cum_data.values)) if not cum_data.empty else 100.0
+        ax1.set_xlim(left=min(-1.0, -0.02 * max(max_cx, 10.0)))
+        ax1.set_ylim(bottom=min(-1.0, -0.02 * max(float(y_utama.max()) if len(y_utama) else 10.0, 10.0)))
         ax1.set_title(f"Kurva Massa Ganda Kumulatif - Pos {pos_utama}")
         ax1.set_xlabel("Kumulatif Pembanding (mm)")
         ax1.set_ylabel(f"Kumulatif {pos_utama} (mm)")
@@ -355,37 +367,186 @@ def plot_kurva_raps(raps_dict: Dict, pos_utama: str, output_dir: Path) -> Path:
 def plot_hhmt_timeseries(df_hhmt: pd.DataFrame, output_dir: Path) -> Path:
     """
     B5: Visualisasi HHMT per tahun per pos dengan penanda warna O (merah) dan D (kuning).
+    Seluruh titik diberi anotasi angka HHMT (mm):
+    - Titik anomali O berwarna merah; duplikat D berwarna kuning/cokelat.
+    - Titik normal berwarna mengikuti warna garis (pipeline) masing-masing pos.
+    - Penempatan label memakai deteksi tabrakan 2D + garis penunjuk tipis agar tidak menumpuk.
     """
-    fig, ax = plt.subplots(figsize=(10, 4.5))
+    fig, ax = plt.subplots(figsize=(11.5, 5.2))
 
     pos_list = df_hhmt["Pos Hujan"].unique()
-    colors = ["#1f77b4", "#ff7f0e", "#2ca02c", "#9467bd", "#8c564b"]
+    colors = ["#1f77b4", "#ff7f0e", "#2ca02c", "#9467bd", "#8c564b", "#17becf", "#e377c2", "#7f7f7f"]
+
+    added_red_lbl = False
+    added_yel_lbl = False
+    label_items: List[Dict[str, Any]] = []
+    all_years: List[int] = []
+    all_vals: List[float] = []
 
     for idx, pos in enumerate(pos_list):
         sub = df_hhmt[df_hhmt["Pos Hujan"] == pos].copy()
-        # Filter nilai numerik
         sub["val_num"] = pd.to_numeric(sub["HHMT (mm)"], errors="coerce")
+        valid_sub = sub.dropna(subset=["val_num"])
+        if not valid_sub.empty:
+            all_years.extend([int(y) for y in valid_sub["Tahun"].tolist()])
+            all_vals.extend([float(v) for v in valid_sub["val_num"].tolist()])
+
         c = colors[idx % len(colors)]
-        ax.plot(sub["Tahun"], sub["val_num"], marker="o", markersize=4, linestyle="-",
-                color=c, label=pos, alpha=0.75)
+        ax.plot(sub["Tahun"], sub["val_num"], marker="o", markersize=4.2, linestyle="-",
+                color=c, label=pos, alpha=0.82, zorder=3)
 
         # Tandai titik merah (Over / Anomali O)
-        red_pts = sub[sub["_warna_hex"] == config.WARNA_HHMT_MERAH]
+        red_pts = valid_sub[valid_sub["_warna_hex"] == config.WARNA_HHMT_MERAH]
         if not red_pts.empty:
-            ax.scatter(red_pts["Tahun"], red_pts["val_num"], color="red", s=70,
-                       edgecolors="black", zorder=5, label=f"Anomali O ({pos})" if idx==0 else None)
+            lbl = "Anomali O (Ekstrem/Over)" if not added_red_lbl else None
+            added_red_lbl = True
+            ax.scatter(red_pts["Tahun"], red_pts["val_num"], color="red", s=74,
+                       edgecolors="black", zorder=5, label=lbl)
 
         # Tandai titik kuning (Duplikat D)
-        yel_pts = sub[sub["_warna_hex"] == config.WARNA_HHMT_KUNING]
+        yel_pts = valid_sub[valid_sub["_warna_hex"] == config.WARNA_HHMT_KUNING]
         if not yel_pts.empty:
-            ax.scatter(yel_pts["Tahun"], yel_pts["val_num"], color="#ffc107", s=60,
-                       edgecolors="black", marker="s", zorder=4, label=f"Duplikat D ({pos})" if idx==0 else None)
+            lbl = "Duplikat D" if not added_yel_lbl else None
+            added_yel_lbl = True
+            ax.scatter(yel_pts["Tahun"], yel_pts["val_num"], color="#ffc107", s=66,
+                       edgecolors="black", marker="s", zorder=4, label=lbl)
+
+        for _, r in valid_sub.iterrows():
+            warna_hex = str(r.get("_warna_hex", "")).upper()
+            thn = int(r["Tahun"])
+            val = float(r["val_num"])
+            if warna_hex == config.WARNA_HHMT_MERAH.upper():
+                label_items.append({
+                    "thn": thn, "val": val, "priority": 0, "is_anom": True,
+                    "txt_col": "#B91C1C", "bg_col": "#FEF2F2", "edge_col": "#DC2626",
+                })
+            elif warna_hex == config.WARNA_HHMT_KUNING.upper():
+                label_items.append({
+                    "thn": thn, "val": val, "priority": 1, "is_anom": True,
+                    "txt_col": "#92400E", "bg_col": "#FFFBEB", "edge_col": "#D97706",
+                })
+            else:
+                label_items.append({
+                    "thn": thn, "val": val, "priority": 2, "is_anom": False,
+                    "txt_col": c, "bg_col": "#FFFFFF", "edge_col": c,
+                })
 
     ax.set_title("Deret Hujan Harian Maksimum Tahunan (HHMT) per Pos")
     ax.set_xlabel("Tahun")
     ax.set_ylabel("HHMT (mm)")
-    ax.legend(bbox_to_anchor=(1.02, 1), loc="upper left", frameon=True, fontsize=8)
+    ax.legend(bbox_to_anchor=(1.015, 1), loc="upper left", frameon=True, fontsize=8)
+
+    y_span = (max(all_vals) - min(all_vals)) if len(all_vals) >= 2 else 100.0
+    y_span = max(y_span, 20.0)
+    if all_vals:
+        ax.set_ylim(min(all_vals) - 0.16 * y_span, max(all_vals) + 0.16 * y_span)
+    if all_years:
+        ax.set_xlim(min(all_years) - 0.65, max(all_years) + 0.65)
+
     fig.tight_layout()
+    fig.canvas.draw()
+
+    # Resolusi tabrakan 2D dalam satuan points
+    bbox_ax = ax.get_window_extent()
+    pt_per_px = 72.0 / fig.dpi
+    ax_left_pt = bbox_ax.x0 * pt_per_px
+    ax_right_pt = bbox_ax.x1 * pt_per_px
+    ax_bot_pt = bbox_ax.y0 * pt_per_px
+    ax_top_pt = bbox_ax.y1 * pt_per_px
+
+    def _data_to_pt(x_d: float, y_d: float) -> tuple[float, float]:
+        px, py = ax.transData.transform((x_d, y_d))
+        return float(px * pt_per_px), float(py * pt_per_px)
+
+    # Tandai posisi titik marker sebagai area yang dihindari label
+    occupied: List[tuple[float, float, float, float]] = []
+    for item in label_items:
+        px, py = _data_to_pt(item["thn"], item["val"])
+        r_dot = 5.5 if item["is_anom"] else 4.0
+        occupied.append((px - r_dot, py - r_dot, px + r_dot, py + r_dot))
+
+    # Kandidat offset (dx, dy) dalam points dari titik pusat data
+    candidates = [
+        (0, 11), (0, -12),
+        (18, 9), (-18, 9), (18, -10), (-18, -10),
+        (28, 0), (-28, 0),
+        (0, 22), (0, -23),
+        (22, 19), (-22, 19), (22, -20), (-22, -20),
+        (36, 11), (-36, 11), (36, -12), (-36, -12),
+        (0, 33), (0, -34),
+        (30, 29), (-30, 29), (30, -30), (-30, -30),
+        (44, 0), (-44, 0),
+        (44, 20), (-44, 20), (44, -21), (-44, -21),
+    ]
+
+    def _overlap_area(b1: tuple[float, float, float, float], b2: tuple[float, float, float, float]) -> float:
+        ox = max(0.0, min(b1[2], b2[2]) - max(b1[0], b2[0]))
+        oy = max(0.0, min(b1[3], b2[3]) - max(b1[1], b2[1]))
+        return ox * oy
+
+    # Prioritaskan anomali dulu, lalu urut tahun & nilai
+    label_items.sort(key=lambda it: (it["priority"], it["thn"], it["val"]))
+    for item in label_items:
+        txt = f"{item['val']:.1f}"
+        px, py = _data_to_pt(item["thn"], item["val"])
+        # Perkiraan ukuran kotak label (pt)
+        w_box = max(21.0, len(txt) * 4.5 + 5.0)
+        h_box = 10.5 if item["is_anom"] else 9.5
+
+        best_off = candidates[0]
+        best_cost = float("inf")
+        for dx, dy in candidates:
+            cx, cy = px + dx, py + dy
+            cand_box = (cx - w_box / 2.0, cy - h_box / 2.0, cx + w_box / 2.0, cy + h_box / 2.0)
+
+            # Penalti besar jika keluar area plot
+            out_pen = 0.0
+            if cand_box[0] < ax_left_pt + 2:
+                out_pen += (ax_left_pt + 2 - cand_box[0]) * 50.0
+            if cand_box[2] > ax_right_pt - 2:
+                out_pen += (cand_box[2] - (ax_right_pt - 2)) * 50.0
+            if cand_box[1] < ax_bot_pt + 2:
+                out_pen += (ax_bot_pt + 2 - cand_box[1]) * 50.0
+            if cand_box[3] > ax_top_pt - 2:
+                out_pen += (cand_box[3] - (ax_top_pt - 2)) * 50.0
+
+            ov_pen = sum(_overlap_area(cand_box, ob) for ob in occupied)
+            dist_pen = (dx * dx + dy * dy) * 0.002
+            cost = ov_pen * 10.0 + out_pen + dist_pen
+            if ov_pen == 0.0 and out_pen == 0.0:
+                best_off = (dx, dy)
+                break
+            if cost < best_cost:
+                best_cost = cost
+                best_off = (dx, dy)
+
+        dx_f, dy_f = best_off
+        cx_f, cy_f = px + dx_f, py + dy_f
+        occupied.append((cx_f - w_box / 2.0 - 1.0, cy_f - h_box / 2.0 - 1.0, cx_f + w_box / 2.0 + 1.0, cy_f + h_box / 2.0 + 1.0))
+
+        need_leader = (dx_f * dx_f + dy_f * dy_f) > 15.0 ** 2
+        arrow_kw = dict(arrowstyle="-", color=item["edge_col"], lw=0.6, alpha=0.65, shrinkA=1, shrinkB=2) if need_leader else None
+
+        ax.annotate(
+            txt,
+            xy=(item["thn"], item["val"]),
+            xytext=(dx_f, dy_f),
+            textcoords="offset points",
+            ha="center",
+            va="center",
+            fontsize=7.2 if item["is_anom"] else 6.6,
+            fontweight="bold" if item["is_anom"] else "semibold",
+            color=item["txt_col"],
+            zorder=8 if item["is_anom"] else 6,
+            arrowprops=arrow_kw,
+            bbox=dict(
+                boxstyle="round,pad=0.14" if item["is_anom"] else "round,pad=0.10",
+                facecolor=item["bg_col"],
+                edgecolor=item["edge_col"],
+                alpha=0.92 if item["is_anom"] else 0.84,
+                linewidth=0.75 if item["is_anom"] else 0.45,
+            ),
+        )
 
     out_file = output_dir / "grafik_hhmt_timeseries.png"
     fig.savefig(out_file, dpi=200, bbox_inches="tight")
@@ -547,6 +708,66 @@ def plot_heatmap_dua_panel(
     return output_path
 
 
+def plot_heatmap_hujan_bulanan_tunggal(
+    mat_total: pd.DataFrame,
+    pos_nama: str,
+    output_path: Path,
+    vmax_total: float,
+    bulan_dicurigai: Optional[List[Dict]] = None,
+    judul_mode: str = "Data Murni (Tanpa Penanda)",
+) -> Path:
+    """
+    Menggambar heatmap 1 panel khusus Curah Hujan Bulanan (mm) tanpa panel kelengkapan:
+    - Jika bulan_dicurigai=None -> heatmap murni tanpa penanda kotak merah.
+    - Jika bulan_dicurigai diberikan -> menandai sel bulan/tahun anomali dengan kotak merah putus-putus.
+    """
+    n_tahun = max(1, len(mat_total.index))
+    tampil_angka_sel = (n_tahun * 12) <= 150
+    fig_h = max(4.6, min(9.5, 2.2 + n_tahun * 0.36))
+
+    fig, ax = plt.subplots(figsize=(9.5, fig_h))
+    cmap_tot = sns.color_palette("YlGnBu", as_cmap=True)
+    cmap_tot.set_bad(color="#E0E0E0")
+    vmax_tot = max(10.0, float(vmax_total)) if np.isfinite(vmax_total) else 100.0
+
+    sns.heatmap(
+        mat_total.astype(float),
+        cmap=cmap_tot,
+        vmin=0,
+        vmax=vmax_tot,
+        annot=tampil_angka_sel,
+        fmt=".0f",
+        annot_kws={"size": 8.0},
+        linewidths=0.5,
+        linecolor="#CBD5E1",
+        cbar_kws={"label": "Total Hujan Bulanan (mm)", "shrink": 0.9},
+        ax=ax,
+    )
+    ax.set_title(f"Heatmap Curah Hujan Bulanan (mm, maks={vmax_tot:.0f}) — {pos_nama}\n({judul_mode})", fontsize=11.5, fontweight="bold", pad=10)
+    ax.set_xlabel("Bulan")
+    ax.set_ylabel("Tahun")
+
+    tahun_order = list(mat_total.index)
+    if bulan_dicurigai:
+        for b in bulan_dicurigai:
+            thn = b.get("Tahun")
+            bln = b.get("Bulan")
+            if thn in tahun_order and bln is not None and 1 <= int(bln) <= 12:
+                r_idx = tahun_order.index(thn)
+                c_idx = int(bln) - 1
+                rect = patches.Rectangle(
+                    (c_idx, r_idx), 1, 1,
+                    linewidth=2.2, edgecolor="#DC2626", linestyle="--", facecolor="none",
+                )
+                ax.add_patch(rect)
+
+    fig.tight_layout()
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(output_path, dpi=200, bbox_inches="tight")
+    plt.close(fig)
+    return output_path
+
+
 def plot_heatmap_selisih(
     mat_kel_a: pd.DataFrame,
     mat_tot_a: pd.DataFrame,
@@ -639,6 +860,73 @@ def plot_heatmap_selisih(
         "n_sel_berubah": n_sel_berubah,
         "pesan": ket,
     }
+
+
+def plot_garis_pipeline_bulanan(
+    mat_kel_a: pd.DataFrame,
+    mat_tot_a: pd.DataFrame,
+    mat_kel_b: pd.DataFrame,
+    mat_tot_b: pd.DataFrame,
+    pos_nama: str,
+    output_path: Path,
+    bulan_dicurigai: Optional[List[Dict]] = None,
+) -> Path:
+    """
+    Menggambar grafik garis (naik-turun) total curah hujan bulanan (mm)
+    dari seri hasil pipeline (Versi B), dibandingkan dengan Data Mentah (Versi A) bila ada selisih.
+    """
+    def _flatten_mat(mat: pd.DataFrame) -> pd.Series:
+        rows = []
+        idx_labels = []
+        for thn in sorted(mat.index):
+            for m_idx, col_name in enumerate(NAMA_BULAN_SINGKAT, start=1):
+                val = mat.loc[thn, col_name] if col_name in mat.columns else np.nan
+                rows.append(float(val) if pd.notna(val) else np.nan)
+                idx_labels.append(pd.Timestamp(year=int(thn), month=m_idx, day=1))
+        return pd.Series(rows, index=pd.DatetimeIndex(idx_labels))
+
+    s_tot_a = _flatten_mat(mat_tot_a)
+    s_tot_b = _flatten_mat(mat_tot_b)
+
+    fig, ax2 = plt.subplots(figsize=(13.5, 4.6))
+
+    # Total Curah Hujan Bulanan (mm)
+    ada_beda_tot = not np.allclose(s_tot_a.fillna(-1).values, s_tot_b.fillna(-1).values, atol=0.1)
+    if ada_beda_tot:
+        ax2.plot(s_tot_a.index, s_tot_a.values, linestyle="--", linewidth=1.2, color="#F59E0B", alpha=0.85, label="Versi A (Data Mentah)")
+    ax2.plot(s_tot_b.index, s_tot_b.values, marker="o", markersize=3.0, linewidth=1.8, color="#0F766E", label="Data Hujan Bulanan (Setelah Pipeline)")
+    ax2.fill_between(s_tot_b.index, 0, s_tot_b.fillna(0).values, color="#14B8A6", alpha=0.14)
+    ax2.axhline(0, color="#94A3B8", linewidth=0.8, linestyle="-", zorder=1)
+
+    if bulan_dicurigai:
+        x_a2, y_a2 = [], []
+        for b in bulan_dicurigai:
+            ts = pd.Timestamp(year=int(b["Tahun"]), month=int(b["Bulan"]), day=1)
+            if ts in s_tot_b.index and pd.notna(s_tot_b.loc[ts]):
+                x_a2.append(ts)
+                y_a2.append(float(s_tot_b.loc[ts]))
+        if x_a2:
+            ax2.scatter(x_a2, y_a2, color="#DC2626", s=55, zorder=5, edgecolors="white", label="Dicurigai Nol Palsu (A2)")
+
+    max_tot = float(np.nanmax(s_tot_b.values)) if s_tot_b.notna().any() else 10.0
+    max_tot = max(max_tot, float(np.nanmax(s_tot_a.values)) if s_tot_a.notna().any() else 10.0, 10.0)
+    ax2.set_ylim(bottom=min(-1.0, -0.05 * max_tot), top=max_tot * 1.10)
+    if len(s_tot_b.index) > 0:
+        ax2.set_xlim(
+            s_tot_b.index.min() - pd.Timedelta(days=45),
+            s_tot_b.index.max() + pd.Timedelta(days=45),
+        )
+    ax2.set_title(f"Grafik Garis Hujan Bulanan (Setelah Pipeline) — Pos {pos_nama}", fontsize=12, fontweight="bold", color="#1E3A8A")
+    ax2.set_ylabel("Curah Hujan (mm)")
+    ax2.set_xlabel("Periode (Tahun - Bulan)")
+    ax2.grid(True, linestyle="--", alpha=0.45)
+    ax2.legend(loc="upper right", frameon=True, fontsize=8.5)
+
+    fig.tight_layout()
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(output_path, dpi=200, bbox_inches="tight")
+    plt.close(fig)
+    return output_path
 
 
 # ==============================================================================
@@ -783,7 +1071,7 @@ def plot_modul1_independensi(modul1_res: Dict[str, Any], output_dir: Path) -> Pa
         ax2.axvline(ind["L"], color="#DC2626", linestyle="--", linewidth=1.6, label=f"Batas Bawah L = {ind['L']:.3f}")
         ax2.axvline(ind["U"], color="#DC2626", linestyle="--", linewidth=1.6, label=f"Batas Atas U = {ind['U']:.3f}")
         ax2.axvline(0.0, color="#64748B", linestyle=":", linewidth=1.0)
-        ax2.set_xlim(min(-0.8, ind["L"] - 0.15), max(0.8, ind["U"] + 0.15))
+        ax2.set_xlim(-1.05, 1.05)
         ax2.set_title(f"Nilai r1 = {ind['r1']:.4f} | {ind['kesimpulan']}")
         ax2.legend(loc="lower right", frameon=True, fontsize=8)
     else:

@@ -20,6 +20,7 @@ import openpyxl
 from openpyxl.styles import PatternFill, Font, Alignment, Border, Side
 
 from reportlab.lib import colors
+from reportlab.lib.enums import TA_LEFT, TA_CENTER, TA_RIGHT, TA_JUSTIFY
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import cm, mm
@@ -28,6 +29,16 @@ from reportlab.platypus import (
     SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image, KeepTogether, PageBreak, HRFlowable
 )
 import config
+
+_BULAN_ID = [
+    "", "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+    "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+]
+
+
+def _format_tanggal_id(dt: Optional[datetime] = None) -> str:
+    d = dt or datetime.now()
+    return f"{d.day:02d} {_BULAN_ID[d.month]} {d.year}"
 
 
 # ==============================================================================
@@ -97,7 +108,7 @@ class NumberedCanvas(canvas.Canvas):
         # Footer
         page_str = f"Halaman {self._pageNumber} dari {page_count}"
         self.drawRightString(A4[0] - 20 * mm, 12 * mm, page_str)
-        footer_instansi = self.instansi if self.instansi else "Sistem Analisis Hidrologi Presisi"
+        footer_instansi = self.instansi if self.instansi else "Analisis Kualitas & Konsistensi Data Curah Hujan"
         self.drawString(20 * mm, 12 * mm, footer_instansi)
         self.line(20 * mm, 15 * mm, A4[0] - 20 * mm, 15 * mm)
         self.restoreState()
@@ -200,82 +211,106 @@ def susun_laporan_pdf_lengkap(
     )
 
     styles = getSampleStyleSheet()
-    title_style = ParagraphStyle("CTitle", fontName="Helvetica-Bold", fontSize=20, leading=24, textColor=colors.HexColor("#1A365D"), alignment=1)
-    sub_style = ParagraphStyle("CSub", fontName="Helvetica", fontSize=11, leading=15, textColor=colors.HexColor("#4A5568"), alignment=1)
-    h1_style = ParagraphStyle("H1", fontName="Helvetica-Bold", fontSize=12, leading=16, textColor=colors.HexColor("#1A365D"), spaceBefore=12, spaceAfter=6, keepWithNext=True)
-    h2_style = ParagraphStyle("H2", fontName="Helvetica-Bold", fontSize=10, leading=13, textColor=colors.HexColor("#2B6CB0"), spaceBefore=8, spaceAfter=4, keepWithNext=True)
-    body_style = ParagraphStyle("BStyle", fontName="Helvetica", fontSize=8.5, leading=12, textColor=colors.HexColor("#2D3748"), spaceBefore=2, spaceAfter=4)
-    callout_style = ParagraphStyle("CallStyle", fontName="Helvetica-Oblique", fontSize=8.5, leading=12, textColor=colors.HexColor("#1E3A8A"))
+    title_style = ParagraphStyle("CTitle", fontName="Helvetica-Bold", fontSize=18, leading=23, textColor=colors.HexColor("#0F2942"), alignment=TA_CENTER)
+    sub_style = ParagraphStyle("CSub", fontName="Helvetica", fontSize=10.5, leading=15, textColor=colors.HexColor("#475569"), alignment=TA_CENTER)
+    h1_style = ParagraphStyle("H1", fontName="Helvetica-Bold", fontSize=11.5, leading=15, textColor=colors.HexColor("#0F2942"), spaceBefore=10, spaceAfter=4, keepWithNext=True)
+    h2_style = ParagraphStyle("H2", fontName="Helvetica-Bold", fontSize=9.5, leading=13, textColor=colors.HexColor("#1E3A5F"), spaceBefore=8, spaceAfter=3, keepWithNext=True)
+    body_style = ParagraphStyle("BStyle", fontName="Helvetica", fontSize=8.8, leading=12.5, textColor=colors.HexColor("#1F2937"), spaceBefore=2, spaceAfter=4, alignment=TA_LEFT)
+    justify_style = ParagraphStyle("JStyle", fontName="Helvetica", fontSize=8.8, leading=13, textColor=colors.HexColor("#1F2937"), spaceBefore=2, spaceAfter=5, alignment=TA_JUSTIFY)
+    callout_style = ParagraphStyle("CallStyle", fontName="Helvetica", fontSize=8.0, leading=11.5, textColor=colors.HexColor("#334155"), spaceBefore=3, spaceAfter=4)
+
+    def _note_box(text_html: str) -> Table:
+        tbl = Table([[Paragraph(sanitasi_teks(text_html), callout_style)]], colWidths=[17.4 * cm])
+        tbl.setStyle(TableStyle([
+            ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F8FAFC")),
+            ("LINEBEFORE", (0, 0), (0, -1), 2.5, colors.HexColor("#1E3A5F")),
+            ("BOX", (0, 0), (-1, -1), 0.4, colors.HexColor("#E2E8F0")),
+            ("TOPPADDING", (0, 0), (-1, -1), 5),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+            ("LEFTPADDING", (0, 0), (-1, -1), 8),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+        ]))
+        return tbl
 
     story = []
 
     # =========================================================================
-    # 1. HALAMAN SAMPUL DINAMIS (A1, A13)
+    # 1. HALAMAN SAMPUL
     # =========================================================================
-    story.append(Spacer(1, 3.0 * cm))
-    story.append(Paragraph(sanitasi_teks("LAPORAN ANALISIS KUALITAS DAN KONSISTENSI DATA CURAH HUJAN"), title_style))
+    story.append(Spacer(1, 2.2 * cm))
+    story.append(HRFlowable(width="100%", thickness=2.0, color=colors.HexColor("#0F2942"), spaceAfter=14))
+    story.append(Paragraph(sanitasi_teks("LAPORAN TEKNIS<br/>EVALUASI KUALITAS DAN KONSISTENSI DATA CURAH HUJAN"), title_style))
+    story.append(Spacer(1, 0.35 * cm))
+    story.append(Paragraph(sanitasi_teks(f"Periode Pengamatan {n_tahun_kalender} Tahun — {wilayah}"), sub_style))
     story.append(Spacer(1, 0.4 * cm))
-    story.append(Paragraph(sanitasi_teks(f"Evaluasi Hidrologis Deret Waktu {n_tahun_kalender} Tahun - {wilayah}"), sub_style))
-    story.append(Spacer(1, 1.2 * cm))
+    story.append(HRFlowable(width="40%", thickness=1.0, color=colors.HexColor("#94A3B8"), spaceAfter=24))
 
     # Info tahun efektif per pos
     teks_thn_efektif = ", ".join([f"{p}: {tahun_efektif_dict.get(p, n_tahun_kalender)} thn" for p in [pos_utama] + pos_pembanding])
 
     meta_info = [
-        [Paragraph("<b>Pos Utama</b>", body_style), Paragraph(sanitasi_teks(f": Pos Hujan {pos_utama.upper()}"), body_style)],
-        [Paragraph("<b>Pos Pembanding</b>", body_style), Paragraph(sanitasi_teks(f": {', '.join(pos_pembanding)}"), body_style)],
-        [Paragraph("<b>Wilayah / DAS</b>", body_style), Paragraph(sanitasi_teks(f": {wilayah}"), body_style)],
-        [Paragraph("<b>Rentang Diminta</b>", body_style), Paragraph(sanitasi_teks(f": {rentang_diminta} ({n_tahun_kalender} Tahun Kalender)"), body_style)],
-        [Paragraph("<b>Tahun Efektif</b>", body_style), Paragraph(sanitasi_teks(f": {teks_thn_efektif}"), body_style)],
-        [Paragraph("<b>Skor Mutu Data</b>", body_style), Paragraph(sanitasi_teks(f": <b>{skor_info['skor_total']}/100 ({skor_info['label'].upper()})</b>"), body_style)],
-        [Paragraph("<b>Tanggal Cetak</b>", body_style), Paragraph(sanitasi_teks(f": {datetime.now().strftime('%d %B %Y')}"), body_style)],
+        [Paragraph("<b>Pos Utama</b>", body_style), Paragraph(sanitasi_teks(f"Pos Hujan {pos_utama}"), body_style)],
+        [Paragraph("<b>Pos Pembanding</b>", body_style), Paragraph(sanitasi_teks(", ".join(pos_pembanding)), body_style)],
+        [Paragraph("<b>Wilayah / DAS</b>", body_style), Paragraph(sanitasi_teks(wilayah), body_style)],
+        [Paragraph("<b>Periode Data</b>", body_style), Paragraph(sanitasi_teks(f"{rentang_diminta} ({n_tahun_kalender} Tahun Kalender)"), body_style)],
+        [Paragraph("<b>Tahun Efektif</b>", body_style), Paragraph(sanitasi_teks(teks_thn_efektif), body_style)],
+        [Paragraph("<b>Hasil Penilaian</b>", body_style), Paragraph(sanitasi_teks(f"<b>{skor_info['label']}</b> (Skor Mutu: {skor_info['skor_total']}/100)"), body_style)],
+        [Paragraph("<b>Tanggal Penyusunan</b>", body_style), Paragraph(sanitasi_teks(_format_tanggal_id()), body_style)],
     ]
-    t_meta = Table(meta_info, colWidths=[4.2 * cm, 11.2 * cm], style=[
-        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F1F5F9")),
-        ("BOX", (0, 0), (-1, -1), 1.0, colors.HexColor("#CBD5E1")),
-        ("INNERGRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#E2E8F0")),
-        ("PADDING", (0, 0), (-1, -1), 6),
+    t_meta = Table(meta_info, colWidths=[4.4 * cm, 11.4 * cm], style=[
+        ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#F8FAFC")),
+        ("BACKGROUND", (1, 0), (1, -1), colors.white),
+        ("BOX", (0, 0), (-1, -1), 0.8, colors.HexColor("#94A3B8")),
+        ("INNERGRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#E2E8F0")),
+        ("TOPPADDING", (0, 0), (-1, -1), 6),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+        ("LEFTPADDING", (0, 0), (-1, -1), 8),
     ])
     story.append(t_meta)
 
-    story.append(Spacer(1, 3.5 * cm))
+    story.append(Spacer(1, 3.8 * cm))
     if instansi:
         story.append(Paragraph(sanitasi_teks(f"<b>{instansi.upper()}</b>"), sub_style))
     else:
-        story.append(Paragraph("Sistem Analisis Mutu Hidrologi & Manajemen Data Sumber Daya Air", sub_style))
+        story.append(Paragraph("Dokumen Evaluasi Hidrologi — Analisis Data Curah Hujan Harian", sub_style))
     story.append(PageBreak())
 
     # =========================================================================
-    # 2. RINGKASAN EKSEKUTIF & TABEL SKOR TRANSPARAN (A11)
+    # 2. RINGKASAN EKSEKUTIF & TABEL SKOR
     # =========================================================================
     story.append(Paragraph("RINGKASAN EKSEKUTIF", h1_style))
-    story.append(HRFlowable(width="100%", thickness=1.5, color=colors.HexColor("#1A365D"), spaceAfter=6))
+    story.append(HRFlowable(width="100%", thickness=1.2, color=colors.HexColor("#0F2942"), spaceAfter=6))
     story.append(Paragraph(sanitasi_teks(
-        f"Laporan ini menyajikan evaluasi mutu dan konsistensi data curah hujan pos <b>{pos_utama}</b> "
-        f"selama periode {rentang_diminta} ({n_tahun_kalender} tahun kalender, efektif {tahun_efektif_dict.get(pos_utama)} tahun). "
-        f"Analisis mengadopsi standar baku hidrologi dengan tingkat signifikansi α = 0.05."
-    ), body_style))
+        f"Dokumen ini menyajikan hasil pemeriksaan kualitas, kelengkapan, dan konsistensi statistik data curah hujan harian "
+        f"pada pos pengamatan <b>{pos_utama}</b> untuk periode {rentang_diminta} ({n_tahun_kalender} tahun kalender, "
+        f"data efektif {tahun_efektif_dict.get(pos_utama)} tahun). Pengujian statistik mengacu pada Modul 1 Analisis Curah Hujan "
+        f"(Balai Teknik Bendungan, Kementerian PUPR) dan Water Resources Council (1981) dengan taraf signifikansi α = 0,05."
+    ), justify_style))
     story.append(Spacer(1, 0.2 * cm))
 
-    # Banner Skor
+    # Ringkasan Status Kelayakan (gaya laporan teknik formal, tanpa banner neon)
     skor_box = [
-        [Paragraph(sanitasi_teks(f"<b>STATUS KELAYAKAN: {skor_info['label'].upper()}</b>"), ParagraphStyle("W", fontName="Helvetica-Bold", fontSize=9.5, textColor=colors.white)),
-         Paragraph(sanitasi_teks(f"<b>SKOR MUTU: {skor_info['skor_total']} / 100</b>"), ParagraphStyle("W2", fontName="Helvetica-Bold", fontSize=9.5, textColor=colors.white, alignment=2))]
+        [
+            Paragraph(sanitasi_teks(f"<b>Status Kelayakan:</b> {skor_info['label'].upper()}"), ParagraphStyle("W", fontName="Helvetica-Bold", fontSize=9.5, textColor=colors.HexColor("#0F2942"))),
+            Paragraph(sanitasi_teks(f"<b>Skor Mutu Data:</b> {skor_info['skor_total']} / 100"), ParagraphStyle("W2", fontName="Helvetica-Bold", fontSize=9.5, textColor=colors.HexColor("#0F2942"), alignment=TA_RIGHT)),
+        ]
     ]
-    t_skor = Table(skor_box, colWidths=[10 * cm, 7.4 * cm], style=[
-        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor(skor_info["warna"])),
-        ("PADDING", (0, 0), (-1, -1), 6),
+    t_skor = Table(skor_box, colWidths=[10.2 * cm, 7.2 * cm], style=[
+        ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#F1F5F9")),
+        ("LINEBEFORE", (0, 0), (0, -1), 3.5, colors.HexColor(skor_info["warna"])),
+        ("BOX", (0, 0), (-1, -1), 0.6, colors.HexColor("#CBD5E1")),
+        ("TOPPADDING", (0, 0), (-1, -1), 7),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
+        ("LEFTPADDING", (0, 0), (-1, -1), 10),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 10),
     ])
     story.append(t_skor)
     story.append(Spacer(1, 0.3 * cm))
 
-    story.append(Paragraph("Tabel Rincian Penilaian Skor Mutu Data (Standar Modul 1 - Analisis Curah Hujan):", h2_style))
+    story.append(Paragraph("Rincian Penilaian Mutu Data (Standar Modul 1 - Analisis Curah Hujan):", h2_style))
     story.append(df_ke_platypus_table(tabel_skor, col_widths=[4.5*cm, 2.2*cm, 2.8*cm, 7.9*cm]))
-    story.append(Spacer(1, 0.15 * cm))
-    story.append(Paragraph(
-        "Sumber acuan utama: Modul 1 - Analisis Curah Hujan (Balai Teknik Bendungan, Kementerian PUPR) dan Water Resources Council (1981).",
-        callout_style,
-    ))
+    story.append(Spacer(1, 0.2 * cm))
+    story.append(_note_box("Acuan metode: Modul 1 - Analisis Curah Hujan (Balai Teknik Bendungan, Kementerian PUPR) dan Water Resources Council (1981)."))
     story.append(PageBreak())
 
     # =========================================================================
@@ -294,7 +329,7 @@ def susun_laporan_pdf_lengkap(
     story.append(Spacer(1, 0.3 * cm))
 
     # A2: Tabel Bulan Dicurigai Kosong
-    story.append(Paragraph("<b>Tabel Bulan Dicurigai Kosong / Nol Palsu (A2):</b>", h2_style))
+    story.append(Paragraph("<b>Indikasi Bulan Kosong / Nol Palsu pada Musim Hujan:</b>", h2_style))
     if df_bulan_dicurigai:
         df_bdk = pd.DataFrame(df_bulan_dicurigai)
         story.append(df_ke_platypus_table(df_bdk, col_widths=[2.5*cm, 1.5*cm, 1.5*cm, 2.8*cm, 2.8*cm, 3.5*cm, 2.8*cm]))
@@ -331,13 +366,14 @@ def susun_laporan_pdf_lengkap(
     story.append(PageBreak())
 
     # =========================================================================
-    # BAB 2A: TABEL HHMT BERWARNA PER POS (BAGIAN B)
+    # BAB 2A: TABEL HHMT BERWARNA PER POS
     # =========================================================================
-    story.append(Paragraph("2A. TABEL HUJAN HARIAN MAKSIMUM TAHUNAN (HHMT) BERWARNA", h1_style))
-    story.append(HRFlowable(width="100%", thickness=1.0, color=colors.HexColor("#1A365D"), spaceAfter=6))
+    story.append(Paragraph("2A. TABEL HUJAN HARIAN MAKSIMUM TAHUNAN (HHMT)", h1_style))
+    story.append(HRFlowable(width="100%", thickness=1.0, color=colors.HexColor("#0F2942"), spaceAfter=6))
     story.append(Paragraph(sanitasi_teks(
-        "Tabel berikut merangkum nilai HHMT per pos per tahun kalender. Seluruh baris diwarnai berdasarkan kriteria hidrologis:"
-    ), body_style))
+        "Tabel berikut merangkum nilai Hujan Harian Maksimum Tahunan (HHMT) per pos untuk setiap tahun kalender, "
+        "dengan penandaan warna untuk memudahkan identifikasi data ekstrem, duplikasi, maupun tahun tidak lengkap:"
+    ), justify_style))
 
     # Legenda Warna
     legenda_data = [
@@ -374,18 +410,14 @@ def susun_laporan_pdf_lengkap(
         story.append(Paragraph("<i>Seluruh baris HHMT berstatus normal tanpa penandaan khusus.</i>", body_style))
 
     story.append(Spacer(1, 0.2 * cm))
-    story.append(Paragraph(
-        "<i>*Catatan Penting: Penandaan warna ini bukan perintah untuk menghapus data, "
-        "melainkan indikasi prioritas verifikasi terhadap logbook stasiun lapangan.</i>",
-        callout_style
-    ))
+    story.append(_note_box("Catatan: Penandaan warna berfungsi sebagai indikator prioritas verifikasi terhadap catatan lapangan (logbook) dan bukan perintah otomatis untuk menghapus data."))
     story.append(PageBreak())
 
     # =========================================================================
-    # BAB 3: KLIMATOLOGI & HEATMAP (A2, A12)
+    # BAB 3: KLIMATOLOGI & HEATMAP
     # =========================================================================
-    story.append(Paragraph("3. DISTRIBUSI BULANAN & POLA MUSIM (KLIMATOLOGI)", h1_style))
-    story.append(HRFlowable(width="100%", thickness=1.0, color=colors.HexColor("#1A365D"), spaceAfter=6))
+    story.append(Paragraph("3. DISTRIBUSI BULANAN & POLA MUSIM", h1_style))
+    story.append(HRFlowable(width="100%", thickness=1.0, color=colors.HexColor("#0F2942"), spaceAfter=6))
 
     if "klimatologi" in grafik_paths and grafik_paths["klimatologi"].exists():
         story.append(Image(str(grafik_paths["klimatologi"]), width=17.0 * cm, height=7.8 * cm))
@@ -426,11 +458,17 @@ def susun_laporan_pdf_lengkap(
     elif sel_info:
         story.append(Paragraph(sanitasi_teks(f"<b>Selisih Pipeline:</b> {sel_info.get('pesan', 'Tidak ada perubahan akibat pipeline.')}"), body_style))
 
-    story.append(Paragraph(sanitasi_teks(
-        f"<b>Interpretasi Klimatologi:</b> Pola curah hujan pos {pos_utama} mencerminkan tipe monsunal dengan puncak basah "
-        f"pada November - April. Skala warna kelengkapan (0-100%) dan curah hujan bulanan (0 s/d {(heatmap_meta or {}).get('vmax_gabungan', '-')} mm) "
-        f"disamakan antara Versi A dan Versi B agar perubahan akibat pembersihan pipeline dapat dibandingkan langsung."
-    ), callout_style))
+    gp_line = grafik_paths.get("garis_pipeline")
+    if gp_line and Path(gp_line).exists():
+        story.append(Spacer(1, 0.2 * cm))
+        story.append(Paragraph("<b>Grafik Garis Hujan Bulanan (Setelah Pipeline):</b>", h2_style))
+        story.append(Image(str(gp_line), width=16.5 * cm, height=7.4 * cm, kind="proportional"))
+
+    story.append(Spacer(1, 0.2 * cm))
+    story.append(_note_box(
+        f"Interpretasi Klimatologi: Pola curah hujan pos {pos_utama} mencerminkan rezim musiman dengan skala warna kelengkapan (0-100%) "
+        f"dan curah hujan bulanan (0 s/d {(heatmap_meta or {}).get('vmax_gabungan', '-')} mm) diseragamkan antara Data Mentah dan Data Setelah Pembersihan."
+    ))
     story.append(PageBreak())
 
     # =========================================================================
@@ -443,12 +481,13 @@ def susun_laporan_pdf_lengkap(
         story.append(Image(str(grafik_paths["overlay"]), width=17.0 * cm, height=7.5 * cm))
         story.append(Spacer(1, 0.2 * cm))
 
-    story.append(Paragraph("<b>Uji Korelasi Rank Spearman 3 Varian (A7):</b>", h2_style))
+    story.append(Paragraph("<b>Uji Korelasi Antar Pos (Spearman Bab 3.2, Pearson r &amp; RMSE Bab 4.1):</b>", h2_style))
     story.append(Paragraph(
         "Korelasi dievaluasi pada data bulanan mentah, anomali bulanan (mengeliminasi pola musiman tahunan), dan total tahunan.",
         body_style
     ))
-    story.append(df_ke_platypus_table(df_spearman_pos, col_widths=[3.5*cm, 3.5*cm, 2.0*cm, 2.5*cm, 2.5*cm, 3.4*cm]))
+    sp_widths = [2.6*cm, 2.3*cm, 1.3*cm, 1.6*cm, 1.6*cm, 1.8*cm, 1.6*cm, 2.5*cm, 2.1*cm] if len(df_spearman_pos.columns) == 9 else None
+    story.append(df_ke_platypus_table(df_spearman_pos, col_widths=sp_widths, font_size=6.8))
     story.append(PageBreak())
 
     # =========================================================================
@@ -467,7 +506,7 @@ def susun_laporan_pdf_lengkap(
         [Paragraph("<b>Uji Modul 1</b>", body_style), Paragraph("<b>Rumus & Kriteria Resmi</b>", body_style)],
         [Paragraph("1. Outlier (WRC 1981)", body_style), Paragraph("y_i = log10(HHMT_i); Y_H = ybar + Kn*Sy; Y_L = ybar - Kn*Sy; batas mm = 10^Y. Cs > +0.4 periksa atas; Cs < -0.4 periksa bawah; |Cs| <= 0.4 periksa keduanya.", body_style)],
         [Paragraph("2. Trend (Spearman)", body_style), Paragraph("Rsp = 1 - 6*SUM(Di^2)/(n*(n^2-1)), Di = Kxi - Kyi; tt = Rsp*SQRT((n-2)/(1-Rsp^2)), v = n-2. Tidak ada trend jika t(v,2.5%) < tt < t(v,97.5%).", body_style)],
-        [Paragraph("3. Stabilitas (F & t)", body_style), Paragraph("Split-half kronologis (n1=floor(n/2), n2=n-n1). Ft = s1^2/s2^2 (dua sisi alpha=5%). tt memakai pooled variance, v = n1+n2-2.", body_style)],
+        [Paragraph("3. Stabilitas (F & t)", body_style), Paragraph("Split-half kronologis (n1=floor(n/2), n2=n-n1). Uji F: Ft = s_besar^2/s_kecil^2 < F(v1, v2, 97.5%) pada alpha=5%. Uji t memakai pooled variance, v = n1+n2-2.", body_style)],
         [Paragraph("4. Independensi (Box-Jenkins)", body_style), Paragraph("r1 = SUM((xi-xbar)*(x_{i+1}-xbar)) / SUM((xi-xbar)^2). Batas L = (-1 - 1.96*SQRT(n-2))/(n-1), U = (-1 + 1.96*SQRT(n-2))/(n-1). Independen jika L < r1 < U.", body_style)],
     ]
     story.append(Table(rumus_rows, colWidths=[4.2 * cm, 13.2 * cm], style=[
@@ -532,7 +571,7 @@ def susun_laporan_pdf_lengkap(
                 "Mean 1 / 2": f"{st_m['mean1']:.1f} / {st_m['mean2']:.1f}",
                 "Var 1 / 2": f"{st_m['var1']:.1f} / {st_m['var2']:.1f}",
                 "Ft": st_m["Ft_str"],
-                "F Kritis": f"[{st_m['F_kritis_bawah']:.3f}, {st_m['F_kritis_atas']:.3f}]",
+                "F(v1,v2,97.5%)": f"{st_m['F_kritis_atas']:.3f} (v={st_m['v1']},{st_m['v2']})",
                 "tt": f"{st_m['tt']:.4f}",
                 "t Kritis": f"[{st_m['t_kritis_bawah']:.3f}, {st_m['t_kritis_atas']:.3f}]",
                 "Status": f"F: {st_m['kesimpulan_f']}; t: {st_m['kesimpulan_t']}",
@@ -576,8 +615,8 @@ def susun_laporan_pdf_lengkap(
     story.append(HRFlowable(width="100%", thickness=1.5, color=colors.HexColor("#1A365D"), spaceAfter=6))
 
     for p_txt in kesimpulan_naratif.split("\n\n"):
-        story.append(Paragraph(sanitasi_teks(p_txt), body_style))
-        story.append(Spacer(1, 0.2 * cm))
+        story.append(Paragraph(sanitasi_teks(p_txt), justify_style))
+        story.append(Spacer(1, 0.15 * cm))
 
     # =========================================================================
     # LAMPIRAN: UJI TAMBAHAN (DI LUAR MODUL 1)
@@ -586,10 +625,9 @@ def susun_laporan_pdf_lengkap(
         story.append(PageBreak())
         story.append(Paragraph("LAMPIRAN: UJI TAMBAHAN (DI LUAR MODUL 1)", h1_style))
         story.append(HRFlowable(width="100%", thickness=1.0, color=colors.HexColor("#64748B"), spaceAfter=6))
-        story.append(Paragraph(
+        story.append(_note_box(
             "Catatan: Seluruh metode pada bagian ini berada di luar Modul 1 - Analisis Curah Hujan dan "
-            "disertakan hanya sebagai informasi tambahan (tidak memengaruhi skor maupun kesimpulan utama).",
-            callout_style,
+            "disertakan sebagai informasi tambahan (tidak memengaruhi skor maupun kesimpulan utama)."
         ))
         story.append(Spacer(1, 0.2 * cm))
 
@@ -604,7 +642,7 @@ def susun_laporan_pdf_lengkap(
 
         if df_sensitivitas is not None and not df_sensitivitas.empty:
             story.append(Spacer(1, 0.25 * cm))
-            story.append(Paragraph("<b>Analisis Sensitivitas Eksklusi Tahun Dicurigai (A2 - Uji Tambahan):</b>", h2_style))
+            story.append(Paragraph("<b>Analisis Sensitivitas Eksklusi Tahun Dicurigai (Uji Tambahan):</b>", h2_style))
             story.append(df_ke_platypus_table(df_sensitivitas, col_widths=[4.5*cm, 3.8*cm, 4.2*cm, 4.9*cm]))
 
         if not df_outliers.empty:
